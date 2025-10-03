@@ -1,0 +1,1883 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบวิเคราะห์โครงการลงทุน (Feasibility Dashboard)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font & Noto Sans Thai -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Font Awesome for Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- jsPDF & html2canvas for PDF Export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- SheetJS for Excel Export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root { color-scheme: light; }
+    body { font-family: 'Noto Sans Thai', 'Inter', system-ui, -apple-system, Segoe UI, Roboto, 'Helvetica Neue', Arial, sans-serif; }
+    .number-input::-webkit-outer-spin-button,
+    .number-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .number-input { -moz-appearance: textfield; }
+    .loader {
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #3b82f6;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      animation: spin 1s linear infinite;
+    }
+    .ai-loader {
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #9333ea; /* Purple color */
+      border-radius: 50%;
+      width: 20px;
+      height: 20px;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .explain-btn {
+        padding: 2px 6px;
+        border-radius: 9999px;
+        background-color: rgba(255, 255, 255, 0.5);
+        border: 1px solid currentColor;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.15s;
+    }
+    .grid-cols-5-custom {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    /* Styles for the dynamic cash flow table */
+    .cf-input {
+      padding: 6px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      width: 100%;
+      box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      text-align: right;
+    }
+    .cf-net {
+      padding: 6px;
+      background-color: #f3f4f6; /* Gray-100 */
+      font-weight: 600;
+      color: #1f2937; /* Gray-800 */
+      border-radius: 6px;
+      text-align: right;
+      font-size: 0.875rem; /* text-sm */
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-gray-100 to-gray-200 text-slate-800 p-6 md:p-8">
+
+  <!-- AI Ethics Consent Modal -->
+  <div id="consentModal" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900 bg-opacity-50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-xl shadow-lg p-6 md:p-8 max-w-lg w-full text-center space-y-6">
+      <div class="text-4xl text-blue-600 mb-2"><i class="fas fa-robot"></i></div>
+      <h3 class="text-2xl font-bold text-gray-800">ข้อกำหนดการใช้งานและจริยธรรม AI</h3>
+      <p class="text-gray-600 leading-relaxed">
+        ยินดีต้อนรับสู่ระบบวิเคราะห์โครงการลงทุน<br>กรุณาอ่านและทำความเข้าใจข้อความด้านล่างนี้ก่อนใช้งาน
+        <br><br>
+        เพื่อให้ระบบสามารถทำงานได้อย่างมีประสิทธิภาพและนำเสนอข้อมูลเชิงลึกที่แม่นยำ ระบบนี้อาจใช้เทคโนโลยีปัญญาประดิษฐ์ (AI) ในการประมวลผลข้อมูลที่คุณป้อนเข้ามา การใช้งานข้อมูลจะเป็นไปอย่างปลอดภัยและถูกจำกัดเฉพาะเพื่อวัตถุประสงค์ในการวิเคราะห์โครงการและปรับปรุงการทำงานของระบบเท่านั้น
+        <br><br>
+        การคลิกปุ่ม <strong>'ยอมรับ'</strong> ถือว่าท่านได้อ่านและตกลงตามข้อกำหนดการใช้งานและจริยธรรม AI ของเรา
+      </p>
+      <button id="acceptConsentBtn" class="w-full px-6 py-3 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition-colors shadow-lg">
+        ยอมรับ
+      </button>
+    </div>
+  </div>
+
+  <!-- WACC Calculation Modal -->
+  <div id="waccModal" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900 bg-opacity-50 backdrop-blur-sm p-4 hidden">
+    <div class="bg-white rounded-xl shadow-2xl p-6 md:p-8 max-w-xl w-full space-y-4">
+      <h3 class="text-xl font-bold text-blue-800 flex items-center gap-2"><i class="fas fa-calculator"></i> เครื่องมือคำนวณ WACC</h3>
+      <p class="text-gray-600 text-sm">สูตร: $WACC = (\frac{E}{E+D}) \times Ke + (\frac{D}{E+D}) \times Kd \times (1-t)$</p>
+      
+      <div class="grid grid-cols-2 gap-4">
+          <div>
+              <label for="ke" class="block text-sm font-medium">ต้นทุนส่วนของผู้ถือหุ้น (Ke) (%)</label>
+              <input type="number" id="ke" value="12.00" step="0.01" class="number-input mt-1 block w-full rounded-lg border border-gray-300 p-2.5 shadow-sm" />
+          </div>
+          <div>
+              <label for="kd" class="block text-sm font-medium">ต้นทุนหนี้สินก่อนภาษี (Kd) (%)</label>
+              <input type="number" id="kd" value="7.00" step="0.01" class="number-input mt-1 block w-full rounded-lg border border-gray-300 p-2.5 shadow-sm" />
+          </div>
+          <div>
+              <label for="taxRate" class="block text-sm font-medium">อัตราภาษีเงินได้นิติบุคคล (t) (%)</label>
+              <input type="number" id="taxRate" value="20.00" step="0.01" class="number-input mt-1 block w-full rounded-lg border border-gray-300 p-2.5 shadow-sm" />
+          </div>
+          <div>
+              <label for="debtEquityRatio" class="block text-sm font-medium">อัตราส่วนหนี้สินต่อทุน (D/E)</label>
+              <input type="number" id="debtEquityRatio" value="0.50" step="0.01" class="number-input mt-1 block w-full rounded-lg border border-gray-300 p-2.5 shadow-sm" />
+          </div>
+      </div>
+      
+      <div class="p-3 bg-gray-100 rounded-lg text-center">
+          <p class="text-sm font-medium text-gray-700">ผลลัพธ์ WACC ที่คำนวณได้</p>
+          <p id="calculatedWACC" class="text-2xl font-extrabold text-purple-600">-- %</p>
+      </div>
+
+      <div class="flex justify-end gap-3">
+          <button type="button" id="cancelWACCCalcBtn" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 shadow-md">ยกเลิก</button>
+          <button type="button" id="applyWACCCalcBtn" class="px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 shadow-md">นำไปใช้</button>
+      </div>
+    </div>
+  </div>
+
+
+  <div id="mainContent" class="max-w-7xl mx-auto bg-white p-6 md:p-8 rounded-3xl shadow-2xl hidden">
+    <div class="flex items-center justify-between gap-4 mb-6 flex-wrap">
+      <h1 class="text-2xl md:text-3xl font-extrabold text-blue-800">ระบบวิเคราะห์โครงการลงทุน (Financial Feasibility)</h1>
+      <div class="flex gap-2 items-center flex-wrap">
+        <span id="authStatus" class="text-sm text-gray-500 hidden md:block"></span>
+        <button id="saveBtn" class="px-4 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 shadow-lg transition-transform hover:scale-105 flex items-center gap-2" disabled>
+            <span id="saveText">บันทึก</span>
+            <div id="saveLoader" class="loader hidden"></div>
+            <i class="fas fa-save" id="saveIcon"></i>
+        </button>
+        <button id="loadBtn" class="px-4 py-2 rounded-xl bg-slate-700 text-white hover:bg-slate-800 shadow-lg transition-transform hover:scale-105 flex items-center gap-2" disabled>
+            <span id="loadText">ดึงข้อมูล</span>
+            <div id="loadLoader" class="loader hidden"></div>
+            <i class="fas fa-folder-open" id="loadIcon"></i>
+        </button>
+        <button id="resetBtn" class="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 shadow-md transition-transform hover:scale-105 flex items-center gap-2">
+            <span id="resetText">ล้างค่า</span>
+            <i class="fas fa-redo" id="resetIcon"></i>
+        </button>
+        <button id="exportPdfBtn" class="px-4 py-2 rounded-xl bg-red-600 text-white hover:bg-red-700 shadow-lg transition-transform hover:scale-105 flex items-center gap-2">
+            <span id="pdfText">ส่งออก PDF</span>
+            <div id="pdfLoader" class="loader hidden"></div>
+            <i class="fas fa-file-pdf" id="pdfIcon"></i>
+        </button>
+        <button id="exportExcelBtn" class="px-4 py-2 rounded-xl bg-green-600 text-white hover:bg-green-700 shadow-lg transition-transform hover:scale-105 flex items-center gap-2">
+            <span id="excelText">ส่งออก Excel</span>
+            <div id="excelLoader" class="loader hidden"></div>
+            <i class="fas fa-file-excel" id="excelIcon"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Input & Upload Section -->
+    <div class="grid lg:grid-cols-2 gap-6 md:gap-8 mb-10">
+      <!-- Manual Data Entry Form -->
+      <div class="p-5 md:p-6 bg-blue-50/70 backdrop-blur rounded-2xl shadow-xl">
+        <h2 class="text-lg md:text-xl font-semibold mb-4 text-blue-800 flex items-center gap-2"><i class="fas fa-edit text-blue-500"></i> บันทึกข้อมูลโครงการหรือแผนงาน</h2>
+        <form id="projectForm" class="space-y-4">
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label for="projectName" class="block text-sm font-medium">1) ชื่อโครงการ/แผนงาน</label>
+              <input type="text" id="projectName" name="projectName" required class="mt-1 block w-full rounded-lg border border-gray-300 focus:border-blue-500 focus:ring-blue-500 p-2.5 shadow-sm" />
+            </div>
+            <div>
+              <label for="location" class="block text-sm font-medium">2) ฝ่าย/สำนักงาน</label>
+              <select id="location" name="location" required class="mt-1 block w-full rounded-lg border border-gray-300 focus:border-blue-500 focus:ring-blue-500 p-2.5 shadow-sm">
+                <option value="" disabled selected>เลือกฝ่าย/สำนักงาน...</option>
+                <option value="ฝ่ายเลขานุการและบริหารงานกลาง (ลก.)">ฝ่ายเลขานุการและบริหารงานกลาง (ลก.)</option>
+                <option value="ฝ่ายโพสต์เน็กซ์ (พน.)">ฝ่ายโพสต์เน็กซ์ (พน.)</option>
+                <option value="ฝ่ายความปลอดภัย อาชีวอนามัย และสภาพแวดล้อมในการทำงาน (คป.)">ฝ่ายความปลอดภัย อาชีวอนามัย และสภาพแวดล้อมในการทำงาน (คป.)</option>
+                <option value="ฝ่ายกลยุทธ์และตรวจสอบนครหลวง (ตก.)">ฝ่ายกลยุทธ์และตรวจสอบนครหลวง (ตก.)</option>
+                <option value="ฝ่ายตรวจสอบเทคโนโลยีดิจิทัล (ตท.)">ฝ่ายตรวจสอบเทคโนโลยีดิจิทัล (ตท.)</option>
+                <option value="ฝ่ายตรวจสอบปฏิบัติการภูมิภาค (ตภ.)">ฝ่ายตรวจสอบปฏิบัติการภูมิภาค (ตภ.)</option>
+                <option value="ฝ่ายบริหารข้อมูลและบริหารประสบการณ์ลูกค้า (ปก.)">ฝ่ายบริหารข้อมูลและบริหารประสบการณ์ลูกค้า (ปก.)</option>
+                <option value="ฝ่ายบริหารภาพลักษณ์องค์กร (ภก.)">ฝ่ายบริหารภาพลักษณ์องค์กร (ภก.)</option>
+                <option value="ฝ่ายสื่อสารการตลาด (สต.)">ฝ่ายสื่อสารการตลาด (สต.)</option>
+                <option value="ฝ่ายบริการลูกค้า (บค.)">ฝ่ายบริการลูกค้า (บค.)</option>
+                <option value="ฝ่ายวางแผนองค์กร (วอ.)">ฝ่ายวางแผนองค์กร (วอ.)</option>
+                <option value="ฝ่ายระบบการกำกับดูแลกิจการ (กก.)">ฝ่ายระบบการกำกับดูแลกิจการ (กก.)</option>
+                <option value="ฝ่ายพัฒนาองค์กรเพื่อความยั่งยืน (ยก.)">ฝ่ายพัฒนาองค์กรเพื่อความยั่งยืน (ยก.)</option>
+                <option value="ฝ่ายการขายและการตลาดบริการไปรษณีย์ (ขป.)">ฝ่ายการขายและการตลาดบริการไปรษณีย์ (ขป.)</option>
+                <option value="ฝ่ายบริหารลูกค้าและพัฒนาผลิตภัณฑ์บริการไปรษณีย์ (ปป.)">ฝ่ายบริหารลูกค้าและพัฒนาผลิตภัณฑ์บริการไปรษณีย์ (ปป.)</option>
+                <option value="ฝ่ายวิเคราะห์และวิจัยการตลาด (วจ.)">ฝ่ายวิเคราะห์และวิจัยการตลาด (วจ.)</option>
+                <option value="ฝ่ายการขายและการตลาดธุรกิจขนส่งและโลจิสติกส์ (ขล.)">ฝ่ายการขายและการตลาดธุรกิจขนส่งและโลจิสติกส์ (ขล.)</option>
+                <option value="ฝ่ายบริหารลูกค้าและพัฒนาผลิตภัณฑ์ธุรกิจขนส่งและโลจิสติกส์ (บล.)">ฝ่ายบริหารลูกค้าและพัฒนาผลิตภัณฑ์ธุรกิจขนส่งและโลจิสติกส์ (บล.)</option>
+                <option value="ฝ่ายบริการธุรกิจขนส่งและโลจิสติกส์ (บธ.)">ฝ่ายบริการธุรกิจขนส่งและโลจิสติกส์ (บธ.)</option>
+                <option value="ฝ่ายการขายและการตลาดระหว่างประเทศ (ขร.)">ฝ่ายการขายและการตลาดระหว่างประเทศ (ขร.)</option>
+                <option value="ฝ่ายบริหารลูกค้าและพัฒนาผลิตภัณฑ์ระหว่างประเทศ (บร.)">ฝ่ายบริหารลูกค้าและพัฒนาผลิตภัณฑ์ระหว่างประเทศ (บร.)</option>
+                <option value="ฝ่ายระบบบริการธุรกิจระหว่างประเทศ (รร.)">ฝ่ายระบบบริการธุรกิจระหว่างประเทศ (รร.)</option>
+                <option value="ฝ่ายพัฒนาระบบบริการดิจิทัล (บท.)">ฝ่ายพัฒนาระบบบริการดิจิทัล (บท.)</option>
+                <option value="ฝ่ายบริหารข้อมูลและสนับสนุนดิจิทัล (ขท.)">ฝ่ายบริหารข้อมูลและสนับสนุนดิจิทัล (ขท.)</option>
+                <option value="ฝ่ายกลยุทธ์ดิจิทัลและการกำกับดูแล (กท.)">ฝ่ายกลยุทธ์ดิจิทัลและการกำกับดูแล (กท.)</option>
+                <option value="ฝ่ายโครงสร้างพื้นฐานดิจิทัล (คท.)">ฝ่ายโครงสร้างพื้นฐานดิจิทัล (คท.)</option>
+                <option value="ฝ่ายปฏิบัติการและสนับสนุนด้านดิจิทัล (สท.)">ฝ่ายปฏิบัติการและสนับสนุนด้านดิจิทัล (สท.)</option>
+                <option value="ฝ่ายทรัพยากรบุคคล (ทบ.)">ฝ่ายทรัพยากรบุคคล (ทบ.)</option>
+                <option value="ฝ่ายวินัยและสอบสวน (วส.)">ฝ่ายวินัยและสอบสวน (วส.)</option>
+                <option value="ฝ่ายพัฒนาบุคลากร (พบ.)">ฝ่ายพัฒนาบุคลากร (พบ.)</option>
+                <option value="ฝ่ายสวัสดิการและแรงงานสัมพันธ์ (สส.)">ฝ่ายสวัสดิการและแรงงานสัมพันธ์ (สส.)</option>
+                <option value="ฝ่ายงบประมาณ (งป.)">ฝ่ายงบประมาณ (งป.)</option>
+                <option value="ฝ่ายบริหารการเงิน (กง.)">ฝ่ายบริหารการเงิน (กง.)</option>
+                <option value="ฝ่ายนโยบายบัญชี (กบ.)">ฝ่ายนโยบายบัญชี (กบ.)</option>
+                <option value="ฝ่ายปฏิบัติการบัญชี (บช.)">ฝ่ายปฏิบัติการบัญชี (บช.)</option>
+                <option value="ฝ่ายจัดหาและพัสดุ (จห.)">ฝ่ายจัดหาและพัสดุ (จห.)</option>
+                <option value="ฝ่ายก่อสร้างและบำรุงรักษา (กร.)">ฝ่ายก่อสร้างและบำรุงรักษา (กร.)</option>
+                <option value="ฝ่ายบริหารที่ดินและอาคาร (บอ.)">ฝ่ายบริหารที่ดินและอาคาร (บอ.)</option>
+                <option value="ฝ่ายกฎหมาย (กม.)">ฝ่ายกฎหมาย (กม.)</option>
+                <option value="ฝ่ายพัฒนาระบบไปรษณีย์ (พร.)">ฝ่ายพัฒนาระบบไปรษณีย์ (พร.)</option>
+                <option value="ฝ่ายจัดระบบปฏิบัติการไปรษณีย์ (รป.)">ฝ่ายจัดระบบปฏิบัติการไปรษณีย์ (รป.)</option>
+                <option value="ฝ่ายบริหารเครือข่าย (บข.)">ฝ่ายบริหารเครือข่าย (บข.)</option>
+                <option value="ฝ่ายจัดระบบศูนย์ไปรษณีย์และขนส่ง (จข.)">ฝ่ายจัดระบบศูนย์ไปรษณีย์และขนส่ง (จข.)</option>
+                <option value="ฝ่ายขนส่งไปรษณีย์และคลังสินค้า (ขส.)">ฝ่ายขนส่งไปรษณีย์และคลังสินค้า (ขส.)</option>
+                <option value="ฝ่ายควบคุมคุณภาพระบบปฏิบัติการ (คภ.)">ฝ่ายควบคุมคุณภาพระบบปฏิบัติการ (คภ.)</option>
+                <option value="ฝ่ายเครื่องจักรและอุปกรณ์ (คอ.)">ฝ่ายเครื่องจักรและอุปกรณ์ (คอ.)</option>
+                <option value="สำนักงานไปรษณีย์นครหลวง 1 (ปน.1)">สำนักงานไปรษณีย์นครหลวง 1 (ปน.1)</option>
+                <option value="สำนักงานไปรษณีย์นครหลวง 2 (ปน.2)">สำนักงานไปรษณีย์นครหลวง 2 (ปน.2)</option>
+                <option value="สำนักงานไปรษณีย์นครหลวง 3 (ปน.3)">สำนักงานไปรษณีย์นครหลวง 3 (ปน.3)</option>
+                <option value="สำนักงานไปรษณีย์นครหลวง 4 (ปน.4)">สำนักงานไปรษณีย์นครหลวง 4 (ปน.4)</option>
+                <option value="สำนักงานไปรษณีย์เขต 1 (ปข.1)">สำนักงานไปรษณีย์เขต 1 (ปข.1)</option>
+                <option value="สำนักงานไปรษณีย์เขต 2 (ปข.2)">สำนักงานไปรษณีย์เขต 2 (ปข.2)</option>
+                <option value="สำนักงานไปรษณีย์เขต 7 (ปข.7)">สำนักงานไปรษณีย์เขต 7 (ปข.7)</option>
+                <option value="สำนักงานไปรษณีย์เขต 8 (ปข.8)">สำนักงานไปรษณีย์เขต 8 (ปข.8)</option>
+                <option value="สำนักงานไปรษณีย์เขต 9 (ปข.9)">สำนักงานไปรษณีย์เขต 9 (ปข.9)</option>
+                <option value="สำนักงานไปรษณีย์เขต 3 (ปข.3)">สำนักงานไปรษณีย์เขต 3 (ปข.3)</option>
+                <option value="สำนักงานไปรษณีย์เขต 4 (ปข.4)">สำนักงานไปรษณีย์เขต 4 (ปข.4)</option>
+                <option value="สำนักงานไปรษณีย์เขต 5 (ปข.5)">สำนักงานไปรษณีย์เขต 5 (ปข.5)</option>
+                <option value="สำนักงานไปรษณีย์เขต 6 (ปข.6)">สำนักงานไปรษณีย์เขต 6 (ปข.6)</option>
+                <option value="สำนักงานไปรษณีย์เขต 10 (ปข.10)">สำนักงานไปรษณีย์เขต 10 (ปข.10)</option>
+              </select>
+            </div>
+            <div>
+              <label for="affiliation" class="block text-sm font-medium">3) ส่วน/ปณ.</label>
+              <input type="text" id="affiliation" name="affiliation" required class="mt-1 block w-full rounded-lg border border-gray-300 focus:border-blue-500 focus:ring-blue-500 p-2.5 shadow-sm" />
+            </div>
+            <div>
+              <label for="initialInvestment" class="block text-sm font-medium">4) เงินลงทุนเริ่มต้น (บาท)</label>
+              <input type="number" id="initialInvestment" name="initialInvestment" step="0.01" required class="number-input mt-1 block w-full rounded-lg border border-gray-300 focus:border-blue-500 focus:ring-blue-500 p-2.5 shadow-sm" />
+            </div>
+            <div>
+              <label for="discountRateDisplay" class="block text-sm font-medium">5) อัตราต้นทุนเงินทุน (WACC) (%)</label>
+              <div class="flex gap-2 mt-1">
+                <input type="number" id="discountRateDisplay" value="" step="0.01" disabled class="number-input flex-1 block w-full rounded-lg border border-gray-300 bg-gray-100 p-2.5 shadow-sm" placeholder="คำนวณอัตโนมัติหรือใส่ค่า" />
+                <input type="hidden" id="discountRate" name="discountRate" required value="9" />
+                <button type="button" id="openWACCCalcBtn" class="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 shadow-sm text-sm">
+                    <i class="fas fa-calculator"></i> คำนวณ WACC
+                </button>
+              </div>
+            </div>
+            <div>
+              <label for="investmentYears" class="block text-sm font-medium">6) ระยะเวลาลงทุน (ปี)</label>
+              <select id="investmentYears" name="investmentYears" class="mt-1 block w-full rounded-lg border border-gray-300 focus:border-blue-500 focus:ring-blue-500 p-2.5 shadow-sm">
+                <option value="5" selected>5</option>
+                <option value="10">10</option>
+                <option value="15">15</option>
+                <option value="20">20</option>
+                <option value="25">25</option>
+                <option value="30">30</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- NEW DETAILED CASH FLOW INPUT TABLE -->
+          <div class="space-y-2">
+            <label class="block text-sm font-medium flex items-center gap-2">
+                <i class="fas fa-hand-holding-usd text-green-600"></i>
+                7) กระแสเงินสดสุทธิ (บาท/ปี) <span class="text-xs text-gray-500">(คำนวณจาก รายรับ - รายจ่าย)</span>
+            </label>
+            
+            <!-- Collapsible Header -->
+            <button type="button" id="toggleCashFlowDetails" class="w-full text-left p-3 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors shadow-sm text-gray-700 font-semibold flex items-center justify-between">
+                <span><i class="fas fa-table mr-2"></i> รายละเอียดกระแสเงินสดรายปี (คลิกเพื่อขยาย/ย่อ)</span>
+                <i id="toggleIcon" class="fas fa-chevron-right transform transition-transform duration-300"></i>
+            </button>
+
+            <!-- Collapsible Content -->
+            <div id="cashFlowDetailsContainer" class="hidden"> 
+                <div id="cashFlowInputTable" class="overflow-x-auto p-2 border border-gray-300 rounded-lg bg-white shadow-inner">
+                    <!-- Dynamic table will be generated here -->
+                </div>
+            </div>
+          </div>
+          <!-- END NEW DETAILED CASH FLOW INPUT TABLE -->
+          
+          <!-- Scenario Input Block -->
+          <div class="space-y-4 pt-4 border-t border-gray-200">
+            <h3 class="text-md font-semibold text-blue-700 flex items-center gap-2"><i class="fas fa-vial"></i> 8) การวิเคราะห์สถานการณ์ (Sensitivity)</h3>
+            <p class="text-xs text-gray-500">กำหนดเปอร์เซ็นต์การปรับเปลี่ยนจาก "กรณีพื้นฐาน" (Base Case) เพื่อประเมินความเสี่ยง</p>
+            <div class="grid sm:grid-cols-3 gap-3 items-center">
+                <div class="font-bold text-sm text-gray-700">ตัวแปรที่เปลี่ยนแปลง</div>
+
+                <div class="flex flex-col gap-1 text-center">
+                    <label class="block text-sm font-bold text-green-700">กรณีดีที่สุด (Best Case)</label>
+                    <p class="text-xs text-gray-500">(CF ↑ / WACC ↓)</p>
+                </div>
+                <div class="flex flex-col gap-1 text-center">
+                    <label class="block text-sm font-bold text-red-700">กรณีเลวร้ายที่สุด (Worst Case)</label>
+                    <p class="text-xs text-gray-500">(CF ↓ / WACC ↑)</p>
+                </div>
+
+                <!-- Cash Flow Sensitivity -->
+                <div class="text-sm font-medium text-gray-700">กระแสเงินสด (CF) ปรับเปลี่ยน %</div>
+                <div>
+                    <input type="number" id="bestCaseCF" name="bestCaseCF" value="10" step="1" class="number-input mt-1 block w-full rounded-lg border border-gray-300 p-2.5 shadow-sm text-green-700 text-center" title="เพิ่ม CF (%)" />
+                </div>
+                <div>
+                    <input type="number" id="worstCaseCF" name="worstCaseCF" value="-10" step="1" class="number-input mt-1 block w-full rounded-lg border border-gray-300 p-2.5 shadow-sm text-red-700 text-center" title="ลด CF (%)" />
+                </div>
+
+                <!-- WACC Sensitivity -->
+                <div class="text-sm font-medium text-gray-700">WACC ปรับเปลี่ยน %-Point</div>
+                <div>
+                    <input type="number" id="bestCaseWACC" name="bestCaseWACC" value="-1" step="0.1" class="number-input mt-1 block w-full rounded-lg border border-gray-300 p-2.5 shadow-sm text-green-700 text-center" title="ลด WACC (เปอร์เซ็นต์พ้อยต์)" />
+                </div>
+                <div>
+                    <input type="number" id="worstCaseWACC" name="worstCaseWACC" value="1" step="0.1" class="number-input mt-1 block w-full rounded-lg border border-gray-300 p-2.5 shadow-sm text-red-700 text-center" title="เพิ่ม WACC (เปอร์เซ็นต์พ้อยต์)" />
+                </div>
+            </div>
+          </div>
+          <!-- End Scenario Input Block -->
+
+          <div class="flex flex-col sm:flex-row gap-3">
+            <button type="submit" class="flex-1 bg-blue-600 text-white py-3 px-4 rounded-xl font-semibold hover:bg-blue-700 transition-colors shadow-lg">คำนวณและแสดงผล</button>
+            <button type="button" id="sampleBtn" class="px-4 py-3 rounded-xl bg-white border border-blue-200 text-blue-700 hover:bg-blue-50 shadow">ดาวน์โหลดไฟล์ตัวอย่าง CSV</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- File Upload Section -->
+      <div class="p-5 md:p-6 bg-green-50/70 rounded-2xl shadow-xl">
+        <h2 class="text-lg md:text-xl font-semibold mb-4 text-green-800 flex items-center gap-2"><i class="fas fa-upload text-green-500"></i> อัปโหลดข้อมูลจากไฟล์</h2>
+        <div id="dropArea" class="border-2 border-dashed border-green-300 p-6 rounded-xl w-full text-center transition-colors hover:bg-green-100">
+          <p class="text-gray-600 mb-3 flex items-center justify-center gap-2"><i class="fas fa-file-csv"></i> รองรับไฟล์ .csv (หัวตาราง: ชื่อโครงการ,สำนักงาน,สังกัด,เงินลงทุนเริ่มต้น,อัตราคิดลด,กระแสเงินสดปี1,...)</p>
+          <input type="file" id="fileInput" accept=".csv" class="w-full text-sm text-gray-700 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-green-100 file:text-green-800 hover:file:bg-green-200" />
+          <p class="text-xs text-gray-500 mt-3">สามารถลาก&วางไฟล์มาปล่อยในกรอบนี้ได้</p>
+          <p class="text-sm text-red-600 mt-2" id="fileError"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dashboard Section -->
+    <div id="dashboard" class="hidden">
+      <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <h2 class="text-xl md:text-2xl font-bold text-blue-800 flex items-center gap-2"><i class="fas fa-chart-line text-blue-500"></i> แดชบอร์ดการวิเคราะห์</h2>
+        <span id="decisionBadge" class="hidden px-3 py-1 rounded-full text-sm font-semibold shadow"></span>
+      </div>
+
+      <!-- Project Information -->
+      <div class="bg-gray-100 p-5 rounded-xl shadow-inner mb-6 text-sm md:text-base">
+        <h3 class="text-lg font-semibold text-gray-800 mb-2 flex items-center gap-2"><i class="fas fa-info-circle text-gray-500"></i> ข้อมูลโครงการ</h3>
+        <div id="projectInfo" class="text-gray-700 leading-relaxed"></div>
+      </div>
+
+      <!-- Financial Metrics (Base Case for Single Metrics) -->
+      <div class="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5-custom gap-4 md:gap-6 mb-6">
+        <!-- NPV (Base Case) -->
+        <div class="bg-blue-100 p-5 rounded-xl shadow text-center" id="npvBaseCard">
+          <p class="text-base font-medium text-blue-700 flex items-center justify-center gap-1 flex-wrap">
+              <i class="fas fa-dollar-sign"></i> NPV (บาท)
+              <button class="explain-btn text-xs text-blue-500 hover:text-blue-700" data-metric="npv">? อธิบาย</button>
+          </p>
+          <p id="npvResult" class="text-2xl md:text-3xl font-extrabold mt-1"></p>
+        </div>
+        <!-- IRR (Base Case) -->
+        <div class="bg-green-100 p-5 rounded-xl shadow text-center" id="irrBaseCard">
+          <p class="text-base font-medium text-green-700 flex items-center justify-center gap-1 flex-wrap">
+              <i class="fas fa-chart-pie"></i> IRR (%)
+              <button class="explain-btn text-xs text-green-500 hover:text-green-700" data-metric="irr">? อธิบาย</button>
+          </p>
+          <p id="irrResult" class="text-2xl md:text-3xl font-extrabold mt-1"></p>
+        </div>
+        <!-- MIRR (NEW) -->
+        <div class="bg-purple-100 p-5 rounded-xl shadow text-center" id="mirrBaseCard">
+          <p class="text-base font-medium text-purple-700 flex items-center justify-center gap-1 flex-wrap">
+              <i class="fas fa-magic"></i> MIRR (%)
+              <button class="explain-btn text-xs text-purple-500 hover:text-purple-700" data-metric="mirr">? อธิบาย</button>
+          </p>
+          <p id="mirrResult" class="text-2xl md:text-3xl font-extrabold mt-1"></p>
+        </div>
+        <!-- Payback -->
+        <div class="bg-yellow-100 p-5 rounded-xl shadow text-center">
+          <p class="text-base font-medium text-yellow-700 flex items-center justify-center gap-1 flex-wrap">
+              <i class="fas fa-stopwatch"></i> Payback (ปี)
+              <button class="explain-btn text-xs text-yellow-500 hover:text-yellow-700" data-metric="payback">? อธิบาย</button>
+          </p>
+          <p id="paybackResult" class="text-2xl md:text-3xl font-extrabold mt-1"></p>
+        </div>
+        <!-- ROI -->
+        <div class="bg-pink-100 p-5 rounded-xl shadow text-center">
+          <p class="text-base font-medium text-pink-700 flex items-center justify-center gap-1 flex-wrap">
+              <i class="fas fa-percentage"></i> ROI (%)
+              <button class="explain-btn text-xs text-pink-500 hover:text-pink-700" data-metric="roi">? อธิบาย</button>
+          </p>
+          <p id="roiResult" class="text-2xl md:text-3xl font-extrabold mt-1"></p>
+        </div>
+      </div>
+      
+      <!-- Scenario Analysis Table -->
+      <div class="bg-white p-5 rounded-xl shadow mb-6 overflow-x-auto">
+        <h3 class="text-lg font-semibold text-blue-800 mb-4 flex items-center gap-2"><i class="fas fa-chart-area"></i> ตารางวิเคราะห์สถานการณ์ (NPV & IRR)</h3>
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ตัวชี้วัด</th>
+                    <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider text-red-600">กรณีเลวร้ายสุด (Worst)</th>
+                    <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">กรณีพื้นฐาน (Base)</th>
+                    <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider text-green-600">กรณีดีที่สุด (Best)</th>
+                </tr>
+            </thead>
+            <tbody id="scenarioResultsBody" class="bg-white divide-y divide-gray-200">
+                <!-- Results will be injected here -->
+            </tbody>
+        </table>
+      </div>
+
+      <!-- DCF Table (NEW AUDITABILITY SECTION) -->
+      <div class="bg-gray-50 p-5 rounded-xl shadow-inner mb-6 overflow-x-auto">
+        <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2"><i class="fas fa-table"></i> ตารางกระแสเงินสดคิดลด (Discounted Cash Flow: DCF)</h3>
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-100">
+                <tr>
+                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ปี</th>
+                    <th class="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">กระแสเงินสดสุทธิ (CF)</th>
+                    <th class="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">ตัวประกอบคิดลด (DF)</th>
+                    <th class="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">มูลค่าปัจจุบัน (PV)</th>
+                    <th class="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">NPV สะสม</th>
+                </tr>
+            </thead>
+            <tbody id="dcfTableBody" class="bg-white divide-y divide-gray-200">
+                <!-- DCF data will be injected here -->
+            </tbody>
+        </table>
+      </div>
+      
+      <!-- Analysis & Conclusion -->
+      <div class="bg-blue-50 p-5 rounded-xl shadow mb-6">
+        <h3 class="text-lg font-semibold text-blue-800 mb-2 flex items-center gap-2"><i class="fas fa-lightbulb text-blue-500"></i> บทสรุปและข้อเสนอแนะ</h3>
+        
+        <!-- AI SUMMARY BUTTONS -->
+        <div class="flex flex-wrap gap-3 mb-4">
+            <button id="aiSummaryBtn" class="px-4 py-2 rounded-xl bg-purple-600 text-white hover:bg-purple-700 shadow-lg transition-transform hover:scale-[1.02] flex items-center gap-2">
+                <i class="fas fa-magic"></i> <span id="aiSummaryText">✨ สร้างบทสรุปเชิงกลยุทธ์ (AI)</span>
+                <div id="aiSummaryLoader" class="ai-loader hidden"></div>
+            </button>
+            <button id="aiCriticalQuestionsBtn" class="px-4 py-2 rounded-xl bg-red-600 text-white hover:bg-red-700 shadow-lg transition-transform hover:scale-[1.02] flex items-center gap-2">
+                <i class="fas fa-question-circle"></i> <span id="aiCriticalQuestionsText">✨ คำถามเชิงวิกฤต (AI)</span>
+                <div id="aiCriticalQuestionsLoader" class="ai-loader hidden"></div>
+            </button>
+        </div>
+        
+        <p id="analysisResult" class="text-gray-800 leading-relaxed"></p>
+        <div id="criticalQuestionsResult" class="text-red-700 mt-4 p-3 bg-red-100 rounded-lg hidden">
+            <h4 class="font-bold mb-2 flex items-center gap-2"><i class="fas fa-exclamation-triangle"></i> คำถามสำคัญที่คณะกรรมการต้องการคำตอบ:</h4>
+            <div id="criticalQuestionsContent" class="text-sm"></div>
+        </div>
+
+        <div id="aiSources" class="text-xs text-gray-500 mt-2 hidden"></div>
+      </div>
+
+      <!-- Cash Flow Chart -->
+      <div class="bg-white p-5 rounded-xl shadow">
+        <h3 class="text-lg font-semibold text-gray-800 mb-3 flex items-center gap-2"><i class="fas fa-chart-area text-gray-500"></i> กระแสเงินสดสุทธิ & สะสม</h3>
+        <div class="relative" style="height:420px;">
+          <canvas id="cashFlowChart" class="w-full h-full"></canvas>
+        </div>
+        <p class="text-xs text-gray-500 mt-2">หมายเหตุ: เส้นแนวนอนที่ 0 แทนจุดคุ้มทุนทางเงินสด ณ ทุกช่วงเวลา</p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    // Import โมดูลที่จำเป็นจาก Firebase SDK
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ตัวแปรส่วนกลางสำหรับ Firebase ที่กำหนดโดย Canvas
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+    const authToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+    // ตัวแปรสำหรับ Firebase service และ User ID
+    let db, auth, userId;
+    let isAuthReady = false; 
+    let latestProjectData = null; // เก็บข้อมูลโครงการและผลลัพธ์ล่าสุด
+    const projectDocId = 'feasibility_project';
+    const { jsPDF } = window.jspdf;
+
+    // Formatting utilities
+    const fmtTHB = (v) => new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB', maximumFractionDigits: 2 }).format(v);
+    const fmtNum = (v) => new Intl.NumberFormat('th-TH').format(v);
+    const fmtPct = (v) => (v * 100).toFixed(2) + ' %';
+    const fmtPctRaw = (v) => (v * 100).toFixed(2);
+    const fmtYear = (v) => v !== null ? v.toFixed(2) + ' ปี' : 'N/A';
+    const fmtFactor = (v) => v.toFixed(4);
+    
+    // WACC Default Inputs for Modal
+    let waccInputs = {
+        ke: 12.00,
+        kd: 7.00,
+        taxRate: 20.00,
+        debtEquityRatio: 0.50,
+    };
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      const form = document.getElementById('projectForm');
+      const fileInput = document.getElementById('fileInput');
+      const dropArea = document.getElementById('dropArea');
+      const dashboard = document.getElementById('dashboard');
+      const cashFlowsContainer = document.getElementById('cashFlowsContainer'); // UNUSED, now using cashFlowInputTable
+      const cashFlowInputTable = document.getElementById('cashFlowInputTable'); // NEW
+      const fileError = document.getElementById('fileError');
+      const investmentYearsSelect = document.getElementById('investmentYears');
+      
+      const discountRateEl = document.getElementById('discountRate');
+      const discountRateDisplayEl = document.getElementById('discountRateDisplay');
+
+      const npvResult = document.getElementById('npvResult');
+      const irrResult = document.getElementById('irrResult');
+      const mirrResult = document.getElementById('mirrResult'); 
+      const paybackResult = document.getElementById('paybackResult');
+      const roiResult = document.getElementById('roiResult');
+      const projectInfo = document.getElementById('projectInfo');
+      const analysisResult = document.getElementById('analysisResult');
+      const decisionBadge = document.getElementById('decisionBadge');
+      const scenarioResultsBody = document.getElementById('scenarioResultsBody');
+      const dcfTableBody = document.getElementById('dcfTableBody'); 
+
+      const saveBtn = document.getElementById('saveBtn');
+      const loadBtn = document.getElementById('loadBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const sampleBtn = document.getElementById('sampleBtn');
+      const authStatusEl = document.getElementById('authStatus');
+
+      const saveLoader = document.getElementById('saveLoader');
+      const loadLoader = document.getElementById('loadLoader');
+      const saveText = document.getElementById('saveText');
+      const loadText = document.getElementById('loadText');
+      const saveIcon = document.getElementById('saveIcon');
+      const loadIcon = document.getElementById('loadIcon');
+
+      // ปุ่มส่งออก
+      const exportPdfBtn = document.getElementById('exportPdfBtn');
+      const exportExcelBtn = document.getElementById('exportExcelBtn');
+      const pdfLoader = document.getElementById('pdfLoader');
+      const excelLoader = document.getElementById('excelLoader');
+      const pdfText = document.getElementById('pdfText');
+      const excelText = document.getElementById('excelText');
+      const pdfIcon = document.getElementById('pdfIcon');
+      const excelIcon = document.getElementById('excelIcon');
+      
+      const consentModal = document.getElementById('consentModal');
+      const acceptConsentBtn = document.getElementById('acceptConsentBtn');
+      const mainContent = document.getElementById('mainContent');
+
+      // AI Elements
+      const aiSummaryBtn = document.getElementById('aiSummaryBtn');
+      const aiSummaryLoader = document.getElementById('aiSummaryLoader');
+      const aiSummaryText = document.getElementById('aiSummaryText');
+      const aiCriticalQuestionsBtn = document.getElementById('aiCriticalQuestionsBtn');
+      const aiCriticalQuestionsLoader = document.getElementById('aiCriticalQuestionsLoader');
+      const aiCriticalQuestionsText = document.getElementById('aiCriticalQuestionsText');
+      const criticalQuestionsResult = document.getElementById('criticalQuestionsResult');
+      const criticalQuestionsContent = document.getElementById('criticalQuestionsContent');
+      const aiSources = document.getElementById('aiSources');
+      
+      // WACC Modal Elements
+      const waccModal = document.getElementById('waccModal');
+      const openWACCCalcBtn = document.getElementById('openWACCCalcBtn');
+      const cancelWACCCalcBtn = document.getElementById('cancelWACCCalcBtn');
+      const applyWACCCalcBtn = document.getElementById('applyWACCCalcBtn');
+      const calculatedWACCEl = document.getElementById('calculatedWACC');
+      const keEl = document.getElementById('ke');
+      const kdEl = document.getElementById('kd');
+      const taxRateEl = document.getElementById('taxRate');
+      const debtEquityRatioEl = document.getElementById('debtEquityRatio');
+
+      // NEW Firebase State
+      let isFirebaseEnabled = false;
+      
+      // NEW Cash Flow Collapse Logic Setup
+      const toggleCashFlowDetailsBtn = document.getElementById('toggleCashFlowDetails');
+      const cashFlowDetailsContainer = document.getElementById('cashFlowDetailsContainer');
+      const toggleIcon = document.getElementById('toggleIcon');
+
+
+      // ฟังก์ชันสำหรับสร้างช่องกรอกกระแสเงินสดแบบละเอียด
+      function generateCashFlowInputs(years, initialInflows = [], initialOutflows = []) {
+        let html = `
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead>
+                    <tr>
+                        <th class="py-2 text-center text-xs font-medium text-gray-500 w-1/5">รายการ</th>
+                        ${Array.from({ length: years }, (_, i) => `<th class="py-2 text-center text-xs font-medium text-gray-700 w-4/5/${years}">ปีที่ ${i + 1}</th>`).join('')}
+                    </tr>
+                </thead>
+                <tbody id="cashFlowTableBody">
+                    <!-- รายรับ (Inflow) -->
+                    <tr class="bg-green-50/50 hover:bg-green-100/70">
+                        <td class="px-2 py-2 whitespace-nowrap text-sm font-medium text-gray-900 w-1/5"><i class="fas fa-arrow-up text-green-600 mr-2"></i>รายรับ (Inflow)</td>
+                        ${Array.from({ length: years }, (_, i) => `
+                            <td class="px-1 py-1">
+                                <input type="number" step="0.01" id="inflow_${i + 1}" name="inflow_${i + 1}" value="${initialInflows[i] || ''}" 
+                                       class="number-input cf-input text-green-700 focus:border-green-500 focus:ring-green-500" placeholder="รายรับปี ${i + 1}" required oninput="updateNetCF(${years}, true)" />
+                            </td>
+                        `).join('')}
+                    </tr>
+                    <!-- รายจ่าย (Outflow) -->
+                    <tr class="bg-red-50/50 hover:bg-red-100/70">
+                        <td class="px-2 py-2 whitespace-nowrap text-sm font-medium text-gray-900 w-1/5"><i class="fas fa-arrow-down text-red-600 mr-2"></i>รายจ่าย (Outflow)</td>
+                        ${Array.from({ length: years }, (_, i) => `
+                            <td class="px-1 py-1">
+                                <input type="number" step="0.01" id="outflow_${i + 1}" name="outflow_${i + 1}" value="${initialOutflows[i] || ''}" 
+                                       class="number-input cf-input text-red-700 focus:border-red-500 focus:ring-red-500" placeholder="รายจ่ายปี ${i + 1}" required oninput="updateNetCF(${years}, true)" />
+                            </td>
+                        `).join('')}
+                    </tr>
+                    <!-- กระแสเงินสดสุทธิ (Net CF - Calculated) -->
+                    <tr class="bg-blue-100/70 font-bold border-t-2 border-blue-300">
+                        <td class="px-2 py-2 whitespace-nowrap text-sm text-blue-800 w-1/5"><i class="fas fa-balance-scale-left mr-2"></i>Net CF (สุทธิ)</td>
+                        ${Array.from({ length: years }, (_, i) => `
+                            <td class="px-1 py-1">
+                                <div id="net_cf_${i + 1}" class="cf-net">0</div>
+                                <input type="hidden" id="cashFlow${i + 1}" name="cashFlow${i + 1}" value="0" />
+                            </td>
+                        `).join('')}
+                    </tr>
+                </tbody>
+            </table>
+        `;
+        cashFlowInputTable.innerHTML = html;
+        // Trigger initial calculation if data exists
+        updateNetCF(years);
+      }
+
+      // Global function for real-time net CF calculation
+      window.updateNetCF = (years) => {
+          for (let i = 1; i <= years; i++) {
+              const inflowEl = document.getElementById(`inflow_${i}`);
+              const outflowEl = document.getElementById(`outflow_${i}`);
+              const netCFEl = document.getElementById(`net_cf_${i}`);
+              const hiddenCFEl = document.getElementById(`cashFlow${i}`);
+
+              const inflow = sanitizeNumber(inflowEl ? inflowEl.value : 0);
+              const outflow = sanitizeNumber(outflowEl ? outflowEl.value : 0);
+              const netCF = inflow - outflow;
+              
+              if (netCFEl) {
+                  netCFEl.textContent = fmtNum(netCF);
+                  netCFEl.className = `cf-net ${netCF >= 0 ? 'text-green-800 bg-green-200/50' : 'text-red-800 bg-red-200/50'}`;
+              }
+              if (hiddenCFEl) {
+                  hiddenCFEl.value = netCF.toFixed(2);
+              }
+          }
+      }
+
+      // ฟังก์ชันสำหรับเริ่มต้น Firebase อย่างปลอดภัย
+      async function initFirebase() {
+        if (isFirebaseEnabled) return; // ไม่ต้องรันซ้ำ
+
+        // Disabling save/load buttons initially (they will be enabled if init succeeds)
+        saveBtn.disabled = true;
+        loadBtn.disabled = true;
+        authStatusEl.textContent = 'กำลังเชื่อมต่อ Cloud...';
+        
+        try {
+            const app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+            
+            // Listener for auth state change
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    userId = user.uid;
+                    authStatusEl.textContent = `User ID: ${userId}`;
+                } else {
+                    await signInAnonymously(auth);
+                }
+                isAuthReady = true;
+                if(isFirebaseEnabled) { // Only enable if initFirebase() completed without errors
+                    saveBtn.disabled = false;
+                    loadBtn.disabled = false;
+                }
+            });
+            
+            // Sign in immediately
+            if (authToken) {
+                await signInWithCustomToken(auth, authToken);
+            } else {
+                await signInAnonymously(auth);
+            }
+            
+            isFirebaseEnabled = true;
+            console.log("Firebase initialized successfully.");
+
+        } catch (e) {
+            console.error("Firebase initialization failed. Cloud features (Save/Load) disabled.", e);
+            authStatusEl.textContent = 'Cloud Save Disabled (Error)';
+            isFirebaseEnabled = false;
+            // Ensure buttons remain disabled if init fails
+            saveBtn.disabled = true;
+            loadBtn.disabled = true;
+        }
+      }
+
+
+      // --- Logic for Consent Modal and Main Content ---
+      
+      // ถ้าเคยยอมรับแล้ว ให้แสดงเนื้อหาหลักและเริ่มต้น Firebase ทันที
+      if (sessionStorage.getItem('aiConsentAccepted')) {
+        consentModal.classList.add('hidden');
+        mainContent.classList.remove('hidden');
+        await initFirebase(); 
+      } 
+      // ถ้าไม่เคยยอมรับ (Default case), Modal จะแสดงอยู่ตาม HTML และ #mainContent จะถูกซ่อน
+
+      // เมื่อกดปุ่ม "ยอมรับ"
+      acceptConsentBtn.addEventListener('click', async () => {
+        sessionStorage.setItem('aiConsentAccepted', 'true');
+        consentModal.classList.add('hidden');
+        mainContent.classList.remove('hidden');
+        await initFirebase(); // เริ่มต้น Firebase หลังคลิก (แยกออกจาก flow หลัก)
+      });
+      // --- End Logic for Consent Modal and Main Content ---
+
+      
+      // เริ่มต้น 5 ปี
+      generateCashFlowInputs(parseInt(investmentYearsSelect.value, 10));
+
+      // Initial WACC display
+      discountRateDisplayEl.value = discountRateEl.value;
+
+
+      investmentYearsSelect.addEventListener('change', (e) => {
+        const years = parseInt(e.target.value, 10);
+        generateCashFlowInputs(years);
+      });
+      
+      // Cash Flow Collapse Logic Implementation
+      // Set initial state to collapsed (Right arrow)
+      cashFlowDetailsContainer.classList.add('hidden'); 
+      toggleIcon.classList.add('fa-chevron-right');
+      toggleIcon.classList.remove('fa-chevron-down');
+
+      // Add the toggle listener
+      if (toggleCashFlowDetailsBtn) {
+          toggleCashFlowDetailsBtn.addEventListener('click', () => {
+              const isHidden = cashFlowDetailsContainer.classList.toggle('hidden');
+              if (isHidden) {
+                  // Collapsed
+                  toggleIcon.classList.replace('fa-chevron-down', 'fa-chevron-right');
+              } else {
+                  // Expanded
+                  toggleIcon.classList.replace('fa-chevron-right', 'fa-chevron-down');
+              }
+          });
+      }
+
+
+      // ฟังก์ชันใช้งานทั่วไป
+      function sanitizeNumber(v, fallback = 0) {
+        const num = typeof v === 'number' ? v : parseFloat(String(v).replace(/,/g, ''));
+        return Number.isFinite(num) ? num : fallback;
+      }
+
+      function collectDataFromForm() {
+        const formData = new FormData(form);
+        const years = parseInt(investmentYearsSelect.value, 10);
+        const cashFlows = [];
+        const inflows = [];
+        const outflows = [];
+        
+        // Collect detailed CF data and calculate Net CF array
+        for (let i = 1; i <= years; i++) {
+          const inflow = sanitizeNumber(formData.get(`inflow_${i}`), 0);
+          const outflow = sanitizeNumber(formData.get(`outflow_${i}`), 0);
+          const netCF = inflow - outflow;
+          
+          inflows.push(inflow);
+          outflows.push(outflow);
+          cashFlows.push(netCF);
+        }
+        
+        // Collect Scenario Data
+        const bestCaseCF = sanitizeNumber(formData.get('bestCaseCF'), 0) / 100;
+        const worstCaseCF = sanitizeNumber(formData.get('worstCaseCF'), 0) / 100;
+        const bestCaseWACC = sanitizeNumber(formData.get('bestCaseWACC'), 0) / 100; // stored as percentage points change
+        const worstCaseWACC = sanitizeNumber(formData.get('worstCaseWACC'), 0) / 100; // stored as percentage points change
+
+        return {
+          projectName: String(formData.get('projectName') || '').trim(),
+          location: String(formData.get('location') || '').trim(),
+          affiliation: String(formData.get('affiliation') || '').trim(),
+          initialInvestment: sanitizeNumber(formData.get('initialInvestment')),
+          discountRate: sanitizeNumber(formData.get('discountRate')) / 100,
+          years,
+          cashFlows, // Net Cash Flow array used for calculations
+          inflows, // Added for saving/loading and Excel breakdown
+          outflows, // Added for saving/loading and Excel breakdown
+          bestCaseCF, worstCaseCF, bestCaseWACC, worstCaseWACC,
+        };
+      }
+
+      function validateData(d) {
+        const errs = [];
+        if (!d.projectName) errs.push('กรุณาระบุชื่อโครงการ');
+        if (!d.location) errs.push('กรุณาระบุฝ่าย/สำนักงาน');
+        if (!d.affiliation) errs.push('กรุณาระบุส่วน/ปณ.');
+        if (!(d.initialInvestment > 0)) errs.push('เงินลงทุนเริ่มต้นต้องมากกว่า 0');
+        if (!(d.discountRate >= 0)) errs.push('WACC ต้องเป็นตัวเลข 0 ขึ้นไป');
+        if (!d.cashFlows.length) errs.push('ต้องมีกระแสเงินสดอย่างน้อย 1 ปี');
+        if (d.cashFlows.some(x => !Number.isFinite(x))) errs.push('ค่ากระแสเงินสดต้องเป็นตัวเลข');
+        return errs;
+      }
+
+      // การคำนวณทางการเงิน (NPV, Payback, IRR, ROI, WACC)
+      function calcNPV(rate, initial, flows) {
+        let npv = -initial;
+        for (let i = 0; i < flows.length; i++) {
+          npv += flows[i] / Math.pow(1 + rate, i + 1);
+        }
+        return npv;
+      }
+
+      function calcPayback(initial, flows) {
+        let cum = -initial;
+        for (let i = 0; i < flows.length; i++) {
+          const prev = cum;
+          cum += flows[i];
+          if (cum >= 0) {
+            const needed = -prev; 
+            const frac = flows[i] !== 0 ? (needed / flows[i]) : 0;
+            return i + frac;
+          }
+        }
+        return null;
+      }
+
+      function calcIRR(initial, flows) {
+        const lowerBound = -0.99;
+        const upperBound = 10.0;
+        const maxIter = 200;
+        const tol = 1e-7;
+        const f = (r) => {
+          let v = -initial;
+          for (let i = 0; i < flows.length; i++) v += flows[i] / Math.pow(1 + r, i + 1);
+          return v;
+        };
+        let a = lowerBound, b = upperBound;
+        let fa = f(a), fb = f(b);
+        if (isNaN(fa) || isNaN(fb) || fa * fb > 0) return null;
+        for (let i = 0; i < maxIter; i++) {
+          const c = (a + b) / 2;
+          const fc = f(c);
+          if (Math.abs(fc) < tol || Math.abs(b - a) < tol) return c;
+          if (fa * fc < 0) { b = c; fb = fc; } else { a = c; fa = fc; }
+        }
+        return (a + b) / 2;
+      }
+
+      function calcROI(initial, flows) {
+        if (initial <= 0) return null; 
+        let totalCashInflow = flows.reduce((sum, current) => sum + current, 0);
+        let netBenefit = totalCashInflow - initial;
+        return netBenefit / initial;
+      }
+      
+      // NEW MIRR CALCULATION
+      function calcMIRR(initial, flows, financeRate, reinvestmentRate) {
+        if (initial <= 0 || reinvestmentRate < 0) return null; 
+        const n = flows.length;
+
+        let totalPVOutflows = initial; 
+        let totalFVInflows = 0;
+
+        for (let i = 0; i < n; i++) {
+            const time = i + 1;
+            if (flows[i] > 0) {
+                // Positive CFs compounded forward at Reinvestment Rate (WACC)
+                totalFVInflows += flows[i] * Math.pow(1 + reinvestmentRate, n - time);
+            } else if (flows[i] < 0) {
+                // Negative CFs discounted back to PV at Finance Rate (WACC)
+                totalPVOutflows += flows[i] / Math.pow(1 + financeRate, time);
+            }
+        }
+        
+        // MIRR = [ (FV of Positive CFs / PV of Negative CFs) ^ (1/n) ] - 1
+        if (totalPVOutflows <= 0) {
+             return null; 
+        }
+
+        const mirr = Math.pow(totalFVInflows / totalPVOutflows, 1 / n) - 1;
+
+        return mirr;
+      }
+
+      // WACC Calculation Logic
+      function calcWACC(ke, kd, t, deRatio) {
+          // Convert inputs from percent (e.g., 12%) to decimal (e.g., 0.12)
+          ke = ke / 100;
+          kd = kd / 100;
+          t = t / 100;
+          
+          if (deRatio < 0) return null;
+
+          // E/V = 1 / (1 + D/E)
+          // D/V = D/E / (1 + D/E)
+          const E_div_V = 1 / (1 + deRatio);
+          const D_div_V = deRatio / (1 + deRatio);
+
+          // WACC = (E/V) * Ke + (D/V) * Kd * (1 - t)
+          const wacc = (E_div_V * ke) + (D_div_V * kd * (1 - t));
+          
+          return wacc * 100; // Return WACC as a percentage
+      }
+      
+      // NEW DCF Table Data Generation
+      function getDCFTableData(initial, flows, rate) {
+          const tableData = [];
+          let cumulativeNPV = -initial;
+
+          // Year 0 (Initial Investment)
+          tableData.push({
+              year: 0,
+              cashFlow: -initial,
+              discountFactor: 1.0000,
+              presentValue: -initial,
+              cumulativeNPV: -initial,
+              isInitial: true
+          });
+
+          // Years 1 to n
+          for (let i = 0; i < flows.length; i++) {
+              const year = i + 1;
+              const discountFactor = 1 / Math.pow(1 + rate, year);
+              const presentValue = flows[i] * discountFactor;
+              
+              cumulativeNPV += presentValue;
+
+              tableData.push({
+                  year: year,
+                  cashFlow: flows[i],
+                  discountFactor: discountFactor,
+                  presentValue: presentValue,
+                  cumulativeNPV: cumulativeNPV,
+                  isInitial: false
+              });
+          }
+
+          return tableData;
+      }
+      
+      // Function to render DCF Table HTML
+      function updateDCFTable(dcfData, npvTotal) {
+          let html = '';
+          dcfData.forEach(row => {
+              const cfClass = row.cashFlow < 0 ? 'text-red-600' : 'text-green-600';
+              const npvClass = row.cumulativeNPV < 0 ? 'text-red-600' : 'text-blue-700';
+              
+              html += `
+                  <tr class="text-xs ${row.isInitial ? 'bg-gray-100 font-bold' : 'hover:bg-blue-50/50'}">
+                      <td class="px-3 py-2 whitespace-nowrap">${row.year === 0 ? '0 (ลงทุน)' : row.year}</td>
+                      <td class="px-3 py-2 whitespace-nowrap text-right ${cfClass}">${fmtNum(row.cashFlow)}</td>
+                      <td class="px-3 py-2 whitespace-nowrap text-right text-gray-600">${fmtFactor(row.discountFactor)}</td>
+                      <td class="px-3 py-2 whitespace-nowrap text-right ${cfClass}">${fmtNum(row.presentValue)}</td>
+                      <td class="px-3 py-2 whitespace-nowrap text-right ${npvClass} font-semibold">${fmtNum(row.cumulativeNPV)}</td>
+                  </tr>
+              `;
+          });
+
+          // Add NPV Total Footer
+          html += `
+              <tr class="bg-blue-200/50 font-bold">
+                  <td colspan="3" class="px-3 py-2 text-right">มูลค่าปัจจุบันสุทธิรวม (NPV)</td>
+                  <td class="px-3 py-2 text-right text-base ${npvTotal < 0 ? 'text-red-700' : 'text-blue-800'}">${fmtTHB(npvTotal)}</td>
+                  <td class="px-3 py-2 text-right"></td>
+              </tr>
+          `;
+          dcfTableBody.innerHTML = html;
+      }
+      
+      // ฟังก์ชันสำหรับแสดง Modal อธิบายตัวชี้วัด
+      function showExplanationModal(metric) {
+        let title = '';
+        let content = '';
+
+        switch (metric) {
+          case 'npv':
+            title = 'มูลค่าปัจจุบันสุทธิ (Net Present Value: NPV)';
+            content = 'NPV คือผลต่างระหว่างมูลค่าปัจจุบันของกระแสเงินสดรับในอนาคตทั้งหมด กับเงินลงทุนเริ่มต้นของโครงการ\n\nเกณฑ์การตัดสินใจ:\n- ถ้า NPV > 0: โครงการสร้างมูลค่าเพิ่ม (ควรพิจารณา)\n- ถ้า NPV < 0: โครงการทำลายมูลค่า (ไม่ควรทำ)';
+            break;
+          case 'irr':
+            title = 'อัตราผลตอบแทนภายใน (Internal Rate of Return: IRR)';
+            content = 'IRR คืออัตราคิดลดที่ทำให้มูลค่าปัจจุบันสุทธิ (NPV) ของโครงการมีค่าเป็นศูนย์ มีสมมติฐานว่ากระแสเงินสดรับจะนำไปลงทุนซ้ำที่อัตรา IRR เอง\n\nเกณฑ์การตัดสินใจ:\n- ถ้า IRR > WACC: ผลตอบแทนสูงกว่าต้นทุนเงินทุน (ดี)\n- ถ้า IRR < WACC: ผลตอบแทนต่ำกว่าต้นทุนเงินทุน (ไม่ดี)';
+            break;
+          case 'mirr': // NEW MIRR EXPLANATION
+            title = 'อัตราผลตอบแทนภายในแบบปรับปรุง (Modified Internal Rate of Return: MIRR)';
+            content = 'MIRR คืออัตราผลตอบแทนที่ปรับปรุงจาก IRR โดยมีสมมติฐานว่ากระแสเงินสดรับจะนำไปลงทุนซ้ำที่อัตราต้นทุนเงินทุน (WACC) ซึ่งเป็นสมมติฐานที่สมเหตุสมผลกว่า IRR ดั้งเดิม\n\nเกณฑ์การตัดสินใจ:\n- ถ้า MIRR > WACC: ผลตอบแทนจริงสูงกว่าต้นทุนเงินทุน (ดีมาก)\n- MIRR เป็นตัวชี้วัดที่น่าเชื่อถือกว่า IRR ในทางปฏิบัติ';
+            break;
+          case 'payback':
+            title = 'ระยะเวลาคืนทุน (Payback Period)';
+            content = 'Payback คือระยะเวลาที่เงินลงทุนเริ่มแรกจะถูกคืนกลับมาด้วยกระแสเงินสดรับที่เกิดขึ้น\n\nเกณฑ์การตัดสินใจ:\n- เป็นตัวชี้วัดความเสี่ยงสภาพคล่อง (ยิ่งสั้นยิ่งดี)\n- ต้องเปรียบเทียบกับระยะเวลาที่กำหนดไว้ (Target Payback Period)';
+            break;
+          case 'roi':
+            title = 'ผลตอบแทนรวมจากการลงทุน (Return on Investment: ROI)';
+            content = 'ROI คืออัตราส่วนที่วัดประสิทธิภาพการทำกำไรของโครงการในภาพรวม โดยไม่คิดลดมูลค่าเงินตามเวลา\n\nสูตร: ((กระแสเงินสดรับรวม - เงินลงทุนเริ่มต้น) / เงินลงทุนเริ่มต้น) * 100\n\nเกณฑ์การตัดสินใจ:\n- ถ้า ROI > 0%: โครงการมีกำไรสุทธิรวม\n- เป็นตัวชี้วัดความสามารถในการทำกำไรที่ไม่รวมผลกระทบของเวลา';
+            break;
+          default:
+            return;
+        }
+
+        showModal(title, content);
+      }
+      
+      // *** GLOBAL API KEY DECLARATION ***
+      // *** IMPORTANT: REPLACE THE PLACEHOLDER BELOW WITH YOUR ACTUAL GEMINI API KEY ***
+      const userGeminiApiKey = "AIzaSyAUSi7SCV-9ZWjo9YamJbpNdt5WBBDV1eA"; 
+      // If left as default, AI features will fail outside of the Canvas environment.
+
+      // ฟังก์ชันเรียกใช้ Gemini API เพื่อสร้างบทสรุป (Executive Summary)
+      async function generateExecutiveSummary(data) {
+          const hasScenario = data.bestCaseNPV !== undefined;
+          
+          if (!sessionStorage.getItem('aiConsentAccepted')) {
+              showModal('ข้อผิดพลาด', 'กรุณากดยอมรับข้อกำหนดจริยธรรม AI ก่อนใช้งานฟีเจอร์นี้');
+              return;
+          }
+
+          // Set loading state
+          aiSummaryBtn.disabled = true;
+          aiSummaryText.textContent = 'กำลังวิเคราะห์โดย AI...';
+          aiSummaryLoader.classList.remove('hidden');
+          analysisResult.innerHTML = '<i class="fas fa-spinner fa-spin text-purple-600"></i> โปรดรอสักครู่ AI กำลังวิเคราะห์ข้อมูลโครงการและเขียนบทสรุปผู้บริหาร...';
+          criticalQuestionsResult.classList.add('hidden'); // Hide critical questions when generating summary
+          aiSources.classList.add('hidden');
+
+          try {
+              const npv = data.npv;
+              const irr = data.irr;
+              const mirr = data.mirr; 
+              const roi = data.roi;
+
+              let prompt = `
+                  ข้อมูลโครงการ:
+                  - ชื่อโครงการ: ${data.projectName}
+                  - หน่วยงาน: ${data.location}
+                  - เงินลงทุนเริ่มต้น: ${fmtNum(data.initialInvestment)} บาท
+                  - อัตราคิดลด (WACC): ${fmtPctRaw(data.discountRate)} %
+                  - ระยะเวลา: ${data.years} ปี
+
+                  ผลการวิเคราะห์ทางการเงิน (Base Case):
+                  - NPV: ${fmtNum(npv)} บาท
+                  - IRR: ${irr === null ? 'N/A' : fmtPctRaw(irr) + ' %'}
+                  - MIRR: ${mirr === null ? 'N/A' : fmtPctRaw(mirr) + ' %'}
+                  - Payback: ${data.payback === null ? 'N/A' : data.payback.toFixed(2) + ' ปี'}
+                  - ROI: ${roi === null ? 'N/A' : fmtPctRaw(roi) + ' %'}
+              `;
+              
+              if (hasScenario) {
+                  prompt += `
+                      \nผลการวิเคราะห์สถานการณ์ (Scenario Analysis):
+                      - Best Case (NPV / IRR): ${fmtNum(data.bestCaseNPV)} บาท / ${data.bestCaseIRR === null ? 'N/A' : fmtPctRaw(data.bestCaseIRR) + ' %'}
+                      - Worst Case (NPV / IRR): ${fmtNum(data.worstCaseNPV)} บาท / ${data.worstCaseIRR === null ? 'N/A' : fmtPctRaw(data.worstCaseIRR) + ' %'}
+                      - Sensitivity Parameters: CF +/- ${fmtPctRaw(Math.abs(data.bestCaseCF))}%, WACC +/- ${fmtPctRaw(Math.abs(data.bestCaseWACC))}%-points.
+                  `;
+              }
+              
+              prompt += `
+                  \nจากข้อมูลข้างต้น โปรดสร้าง "บทสรุปผู้บริหารและข้อเสนอแนะเชิงกลยุทธ์" โดย:
+                  1. บทสรุป: อธิบายผลลัพธ์หลักของ NPV, IRR, MIRR, ROI และ Payback โดยเชื่อมโยงกับ WACC. ${hasScenario ? 'และวิเคราะห์ความอ่อนไหวของโครงการตามผล Scenario Testing.' : ''}
+                  2. ข้อเสนอแนะเชิงกลยุทธ์: ให้คำแนะนำที่ชัดเจนในการดำเนินการต่อไป (เห็นชอบ, ทบทวนสมมติฐาน หรือไม่เห็นชอบ)
+                  3. เขียนด้วยภาษาไทยที่เป็นทางการและกระชับ
+              `;
+
+              const systemPrompt = "คุณคือผู้เชี่ยวชาญด้านการวิเคราะห์ความเป็นไปได้ทางการเงินระดับสูง (Senior Financial Feasibility Analyst) จงวิเคราะห์ข้อมูลโครงการที่ให้มา และสร้างรายงานสรุปเชิงกลยุทธ์ที่คมชัดและเป็นทางการ (Formal, Concise Strategic Report) ตอบเป็นภาษาไทยทั้งหมด";
+
+              const apiKey = userGeminiApiKey; 
+
+              const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+              const payload = {
+                  contents: [{ parts: [{ text: prompt }] }],
+                  systemInstruction: { parts: [{ text: systemPrompt }] },
+              };
+
+              const response = await fetch(apiUrl, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload)
+              });
+
+              const result = await response.json();
+              const text = result.candidates?.[0]?.content?.parts?.[0]?.text || `ไม่สามารถสร้างบทสรุป AI ได้ในขณะนี้: (Error: กรุณาใส่ Gemini API Key)`;
+
+              analysisResult.innerHTML = text.replace(/\n/g, '<br>'); 
+              if (userGeminiApiKey === "AIzaSyAUSi7SCV-9ZWjo9YamJbpNdt5WBBDV1eA" && !result.candidates) {
+                 analysisResult.innerHTML = "<h4>⚠️ ข้อผิดพลาด: ไม่สามารถวิเคราะห์ AI ได้</h4><p>กรุณาเปิดไฟล์ HTML และใส่ <strong>Gemini API Key</strong> ของคุณลงในตัวแปร <code>userGeminiApiKey</code> (บรรทัด 1137) เพื่อเปิดใช้งานฟีเจอร์นี้</p>";
+              }
+
+          } catch (error) {
+              console.error('Gemini API Error:', error);
+              analysisResult.textContent = 'เกิดข้อผิดพลาดในการเชื่อมต่อกับระบบ AI โปรดตรวจสอบการเชื่อมต่อของคุณ (และ API Key)';
+          } finally {
+              // Reset loading state
+              aiSummaryBtn.disabled = false;
+              aiSummaryText.textContent = '✨ สร้างบทสรุปเชิงกลยุทธ์ (AI)';
+              aiSummaryLoader.classList.add('hidden');
+          }
+      }
+      
+      // NEW: ฟังก์ชันเรียกใช้ Gemini API เพื่อสร้างคำถามเชิงวิกฤต (Critical Questions)
+      async function generateCriticalQuestions(data) {
+          const hasScenario = data.bestCaseNPV !== undefined;
+          
+          if (!sessionStorage.getItem('aiConsentAccepted')) {
+              showModal('ข้อผิดพลาด', 'กรุณากดยอมรับข้อกำหนดจริยธรรม AI ก่อนใช้งานฟีเจอร์นี้');
+              return;
+          }
+
+          // Set loading state
+          aiCriticalQuestionsBtn.disabled = true;
+          aiCriticalQuestionsText.textContent = 'กำลังตั้งคำถามโดย AI...';
+          aiCriticalQuestionsLoader.classList.remove('hidden');
+          criticalQuestionsContent.innerHTML = '<i class="fas fa-spinner fa-spin text-red-600"></i> โปรดรอสักครู่ AI กำลังประเมินความเสี่ยงและตั้งคำถามเชิงวิกฤต...';
+          criticalQuestionsResult.classList.remove('hidden');
+          analysisResult.innerHTML = latestProjectData.baseSummaryHTML; // Restore base summary
+          aiSources.classList.add('hidden');
+
+          try {
+              const npv = data.npv;
+              const irr = data.irr;
+              const mirr = data.mirr; 
+
+              let prompt = `
+                  ข้อมูลโครงการ:
+                  - ชื่อโครงการ: ${data.projectName}
+                  - เงินลงทุนเริ่มต้น: ${fmtNum(data.initialInvestment)} บาท
+                  - อัตราคิดลด (WACC): ${fmtPctRaw(data.discountRate)} %
+                  - NPV (Base Case): ${fmtNum(npv)} บาท
+                  - IRR (Base Case): ${irr === null ? 'N/A' : fmtPctRaw(irr) + ' %'}
+                  - MIRR (Base Case): ${mirr === null ? 'N/A' : fmtPctRaw(mirr) + ' %'}
+              `;
+              
+              if (hasScenario) {
+                  prompt += `
+                      \nผลการวิเคราะห์สถานการณ์ (Scenario Analysis):
+                      - Worst Case (NPV / IRR): ${fmtNum(data.worstCaseNPV)} บาท / ${data.worstCaseIRR === null ? 'N/A' : fmtPctRaw(data.worstCaseIRR) + ' %'}
+                      - Sensitivity Parameters: CF +/- ${fmtPctRaw(Math.abs(data.bestCaseCF))}%, WACC +/- ${fmtPctRaw(Math.abs(data.bestCaseWACC))}%-points.
+                  `;
+              }
+              
+              prompt += `
+                  \nจากข้อมูลข้างต้น โปรดตั้ง "คำถามเชิงกลยุทธ์/เชิงวิกฤต" ที่สำคัญที่สุด 5 ข้อ ที่ผู้บริหารโครงการต้องตอบเพื่อพิสูจน์ความแข็งแกร่งของโครงการ โดยเน้นที่ความเสี่ยงหลัก, ผลกระทบในกรณี Worst Case, และความสมจริงของสมมติฐานหลักๆ ตอบเป็นภาษาไทยโดยให้คำถามอยู่ในรูปแบบรายการ Bullet Point ล้วนๆ (ใช้เครื่องหมาย *)
+              `;
+
+              const systemPrompt = "คุณคือประธานคณะกรรมการบริหารโครงการที่มีความเข้มงวดและมีประสบการณ์สูง (Chief Risk Officer / Senior Project Board Chairman) จงวิเคราะห์ผลการวิเคราะห์โครงการด้านล่างและตั้งคำถามเชิงกลยุทธ์/เชิงวิกฤตที่สำคัญที่สุด 5 ข้อ ที่ผู้บริหารโครงการต้องตอบหรือนำเสนอเพื่อพิสูจน์ความแข็งแกร่งของโครงการ และจัดการกับความเสี่ยงหลักๆ เน้นคำถามที่เจาะลึกและท้าทายสมมติฐานหลักๆ ตอบเป็นภาษาไทยทั้งหมด โดยให้คำถามเป็นรายการ Bullet Point ล้วนๆ";
+
+              const apiKey = userGeminiApiKey; 
+              
+              const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+              const payload = {
+                  contents: [{ parts: [{ text: prompt }] }],
+                  systemInstruction: { parts: [{ text: systemPrompt }] },
+              };
+
+              const response = await fetch(apiUrl, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload)
+              });
+
+              const result = await response.json();
+              const text = result.candidates?.[0]?.content?.parts?.[0]?.text || `ไม่สามารถสร้างคำถามเชิงวิกฤตได้ในขณะนี้: (Error: กรุณาใส่ Gemini API Key)`;
+
+              criticalQuestionsContent.innerHTML = text.replace(/\*/g, '•').replace(/\n/g, '<br>'); 
+              if (userGeminiApiKey === "AIzaSyAUSi7SCV-9ZWjo9YamJbpNdt5WBBDV1eA" && !result.candidates) {
+                 criticalQuestionsContent.innerHTML = "<p>⚠️ ข้อผิดพลาด: ไม่สามารถวิเคราะห์ AI ได้ กรุณาเปิดไฟล์ HTML และใส่ <strong>Gemini API Key</strong> ของคุณลงในตัวแปร <code>userGeminiApiKey</code> (บรรทัด 1137) เพื่อเปิดใช้งานฟีเจอร์นี้</p>";
+              }
+
+          } catch (error) {
+              console.error('Gemini API Error:', error);
+              criticalQuestionsContent.textContent = 'เกิดข้อผิดพลาดในการเชื่อมต่อกับระบบ AI โปรดตรวจสอบการเชื่อมต่อของคุณ (และ API Key)';
+          } finally {
+              // Reset loading state
+              aiCriticalQuestionsBtn.disabled = false;
+              aiCriticalQuestionsText.textContent = '✨ คำถามเชิงวิกฤต (AI)';
+              aiCriticalQuestionsLoader.classList.add('hidden');
+          }
+      }
+      
+      function runScenarioAnalysis(data) {
+          const initial = data.initialInvestment;
+          const baseRate = data.discountRate;
+          const baseFlows = data.cashFlows;
+          
+          // --- Base Case ---
+          const baseNPV = calcNPV(baseRate, initial, baseFlows);
+          const baseIRR = calcIRR(initial, baseFlows);
+          const baseMIRR = calcMIRR(initial, baseFlows, baseRate, baseRate); 
+          
+          // --- Best Case ---
+          const bestRate = baseRate + data.bestCaseWACC; 
+          const bestFlows = baseFlows.map(cf => cf * (1 + data.bestCaseCF));
+          const bestNPV = calcNPV(bestRate, initial, bestFlows);
+          const bestIRR = calcIRR(initial, bestFlows);
+          const bestMIRR = calcMIRR(initial, bestFlows, bestRate, bestRate); 
+          
+          // --- Worst Case ---
+          const worstRate = baseRate + data.worstCaseWACC; 
+          const worstFlows = baseFlows.map(cf => cf * (1 + data.worstCaseCF));
+          const worstNPV = calcNPV(worstRate, initial, worstFlows);
+          const worstIRR = calcIRR(initial, worstFlows);
+          const worstMIRR = calcMIRR(initial, worstFlows, worstRate, worstRate);
+          
+          return {
+              baseNPV, baseIRR, baseMIRR,
+              bestCaseNPV: bestNPV, bestCaseIRR: bestIRR, bestCaseMIRR: bestMIRR,
+              worstCaseNPV: worstNPV, worstCaseIRR: worstIRR, worstCaseMIRR: worstMIRR,
+              bestCaseCF: data.bestCaseCF, 
+              worstCaseCF: data.worstCaseCF,
+              bestCaseWACC: data.bestCaseWACC,
+              worstCaseWACC: data.worstCaseWACC,
+          };
+      }
+      
+      function updateScenarioTable(scenarioResults, baseRate) {
+          const s = scenarioResults;
+          
+          const formatRow = (label, baseVal, bestVal, worstVal, isCurrency = true, isRate = false) => {
+              const format = (v) => {
+                  if (v === null) return 'N/A';
+                  if (isRate) return fmtPct(v);
+                  if (isCurrency) return fmtTHB(v);
+                  return fmtNum(v);
+              };
+              
+              const getColorClass = (v, isRateCheck = false) => {
+                  if (v === null) return 'text-gray-500';
+                  if (isRateCheck) return v > baseRate ? 'text-green-600 font-bold' : 'text-red-600';
+                  return v > 0 ? 'text-green-600 font-bold' : 'text-red-600';
+              };
+              
+              return `
+                  <tr class="hover:bg-gray-50">
+                      <td class="px-3 py-3 whitespace-nowrap text-sm font-medium text-gray-900">${label}</td>
+                      <td class="px-3 py-3 whitespace-nowrap text-sm text-center ${isRate ? getColorClass(worstVal, true) : getColorClass(worstVal)}">${format(worstVal)}</td>
+                      <td class="px-3 py-3 whitespace-nowrap text-sm text-center ${isRate ? getColorClass(baseVal, true) : getColorClass(baseVal)}">${format(baseVal)}</td>
+                      <td class="px-3 py-3 whitespace-nowrap text-sm text-center ${isRate ? getColorClass(bestVal, true) : getColorClass(bestVal)}">${format(bestVal)}</td>
+                  </tr>
+              `;
+          };
+
+          scenarioResultsBody.innerHTML = 
+              formatRow('NPV (บาท)', s.baseNPV, s.bestCaseNPV, s.worstCaseNPV, true) +
+              formatRow('IRR (%)', s.baseIRR, s.bestCaseIRR, s.worstCaseIRR, false, true) +
+              formatRow('MIRR (%)', s.baseMIRR, s.bestCaseMIRR, s.worstCaseMIRR, false, true); 
+      }
+      
+      function analyzeProject(data) {
+        const errs = validateData(data);
+        if (errs.length) {
+          showModal('พบข้อผิดพลาด', 'พบข้อผิดพลาดในการคำนวณ:\n- ' + errs.join('\n- '));
+          return;
+        }
+
+        // Run all scenarios
+        const scenarioResults = runScenarioAnalysis(data);
+        
+        const npv = scenarioResults.baseNPV;
+        const irr = scenarioResults.baseIRR;
+        const mirr = scenarioResults.baseMIRR; 
+        
+        const payback = calcPayback(data.initialInvestment, data.cashFlows);
+        const roi = calcROI(data.initialInvestment, data.cashFlows);
+        
+        // --- DISPLAY BASE METRICS ---
+        npvResult.textContent = `${fmtTHB(npv)}`;
+        npvResult.className = `text-2xl md:text-3xl font-extrabold mt-1 ${npv > 0 ? 'text-green-600' : 'text-red-600'}`;
+        
+        irrResult.textContent = irr === null ? 'คำนวณไม่ได้' : `${fmtPct(irr)}`;
+        irrResult.className = `text-2xl md:text-3xl font-extrabold mt-1 ${irr !== null && irr > data.discountRate ? 'text-green-600' : 'text-red-600'}`;
+        
+        mirrResult.textContent = mirr === null ? 'คำนวณไม่ได้' : `${fmtPct(mirr)}`; 
+        mirrResult.className = `text-2xl md:text-3xl font-extrabold mt-1 ${mirr !== null && mirr > data.discountRate ? 'text-green-600' : 'text-red-600'}`;
+
+        paybackResult.textContent = payback === null ? 'ไม่คืนทุนในช่วงที่กำหนด' : `${fmtYear(payback)}`;
+        paybackResult.className = `text-2xl md:text-3xl font-extrabold mt-1 ${payback !== null && payback <= data.years ? 'text-green-600' : 'text-red-600'}`;
+
+        roiResult.textContent = roi === null ? 'คำนวณไม่ได้' : `${fmtPct(roi)}`;
+        roiResult.className = `text-2xl md:text-3xl font-extrabold mt-1 ${roi !== null && roi > 0 ? 'text-green-600' : 'text-red-600'}`;
+
+        // --- DISPLAY SCENARIO TABLE ---
+        updateScenarioTable(scenarioResults, data.discountRate);
+        
+        // --- DISPLAY DCF TABLE ---
+        const dcfData = getDCFTableData(data.initialInvestment, data.cashFlows, data.discountRate);
+        updateDCFTable(dcfData, npv); // Pass dcf data and final npv
+
+        projectInfo.innerHTML = `
+          <div class="grid md:grid-cols-3 gap-2">
+            <p><strong>ชื่อโครงการ:</strong> ${escapeHtml(data.projectName)}</p>
+            <p><strong>ฝ่าย/สำนักงาน:</strong> ${escapeHtml(data.location)}</p>
+            <p><strong>ส่วน/ปณ.:</strong> ${escapeHtml(data.affiliation)}</p>
+            <p><strong>เงินลงทุนเริ่มต้น:</strong> ${fmtTHB(data.initialInvestment)}</p>
+            <p><strong>WACC:</strong> ${fmtPct(data.discountRate)}</p>
+            <p><strong>ระยะเวลา:</strong> ${data.years} ปี</p>
+          </div>`;
+
+        // สรุปผลเบื้องต้น (Basic summary)
+        let summary = ['โครงการนี้ผ่านเกณฑ์การตัดสินใจเบื้องต้น (Base Case) ดังนี้:'];
+        if (npv > 0) summary.push('NPV > 0: โครงการสร้างมูลค่าเพิ่ม');
+        else summary.push('NPV < 0: โครงการไม่สร้างมูลค่าเพิ่ม');
+        
+        if (irr === null) summary.push('IRR: ไม่พบ IRR เดียว');
+        else if (irr > data.discountRate) summary.push('IRR > WACC: ผลตอบแทนสูงกว่าต้นทุนเงินทุน');
+        else summary.push('IRR ≤ WACC: ผลตอบแทนไม่ครอบคลุมต้นทุนเงินทุน');
+        
+        if (mirr === null) summary.push('MIRR: คำนวณไม่ได้');
+        else if (mirr > data.discountRate) summary.push('MIRR > WACC: ผลตอบแทนที่แท้จริงสูงกว่าต้นทุนเงินทุน');
+        else summary.push('MIRR ≤ WACC: ผลตอบแทนที่แท้จริงไม่ครอบคลุมต้นทุนเงินทุน');
+
+
+        if (payback === null) summary.push('Payback: ไม่สามารถคืนทุนภายในระยะเวลาที่กำหนด');
+        else summary.push(`Payback: คืนทุนประมาณปีที่ ${payback.toFixed(2)}`);
+
+        if (roi !== null && roi > 0) summary.push(`ROI: มีผลตอบแทนรวม ${ fmtPct(roi)}`);
+        else if (roi !== null) summary.push(`ROI: มีผลตอบแทนรวมเป็นลบ ${ fmtPct(roi)}`);
+
+        const baseSummaryHTML = `
+            <i class="fas fa-arrow-up text-purple-500"></i> คลิกปุ่ม "✨ สร้างบทสรุปเชิงกลยุทธ์ (AI)" เพื่อรับรายงานวิเคราะห์เชิงลึก<br><br>
+            <strong>บทสรุปทางการเงินเบื้องต้น (Base Case):</strong><br>
+            <ul class="list-disc ml-6 mt-1 text-sm text-gray-700">
+                ${summary.map(item => `<li>${item}</li>`).join('')}
+            </ul>
+        `;
+
+        // Update Analysis Result with a prompt to use the AI feature and a basic summary
+        analysisResult.innerHTML = baseSummaryHTML;
+        
+        // Store the calculated data for the AI function
+        latestProjectData = {
+          ...data,
+          npv: npv,
+          irr: irr,
+          mirr: mirr, 
+          payback: payback,
+          roi: roi,
+          baseSummaryHTML: baseSummaryHTML, 
+          ...scenarioResults, 
+          dcfData: dcfData, 
+        };
+        
+        // ป้ายตัดสินใจ
+        let approve = (npv > 0) && (mirr !== null && mirr > data.discountRate); // Use MIRR for better decision basis
+        decisionBadge.classList.remove('hidden');
+        if (approve) {
+          decisionBadge.innerHTML = '<i class="fas fa-check-circle"></i> แนะนำ: เห็นชอบ';
+          decisionBadge.className = 'px-3 py-1 rounded-full text-sm font-semibold bg-green-100 text-green-800 border border-green-300';
+        } else {
+          decisionBadge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> แนะนำ: ทบทวน/ไม่เห็นชอบ';
+          decisionBadge.className = 'px-3 py-1 rounded-full text-sm font-semibold bg-red-100 text-red-800 border border-red-300';
+        }
+
+        dashboard.classList.remove('hidden');
+        createChart(data.cashFlows, data.initialInvestment);
+        criticalQuestionsResult.classList.add('hidden'); // Reset questions view
+      }
+      
+      // Attach listeners to explanation buttons
+      document.addEventListener('click', (e) => {
+        if (e.target.classList.contains('explain-btn')) {
+          const metric = e.target.getAttribute('data-metric');
+          showExplanationModal(metric);
+        }
+      });
+      
+      // WACC Modal Listeners
+      openWACCCalcBtn.addEventListener('click', () => {
+          // Sync current WACC to the modal inputs based on the target WACC
+          const targetWACC = sanitizeNumber(discountRateEl.value);
+          calculatedWACCEl.textContent = `${targetWACC.toFixed(2)} %`;
+          
+          // Re-populate modal inputs with last known values
+          keEl.value = waccInputs.ke.toFixed(2);
+          kdEl.value = waccInputs.kd.toFixed(2);
+          taxRateEl.value = waccInputs.taxRate.toFixed(2);
+          debtEquityRatioEl.value = waccInputs.debtEquityRatio.toFixed(2);
+          
+          waccModal.classList.remove('hidden');
+      });
+      
+      cancelWACCCalcBtn.addEventListener('click', () => {
+          waccModal.classList.add('hidden');
+      });
+      
+      const updateWACCDisplay = () => {
+          const ke = sanitizeNumber(keEl.value);
+          const kd = sanitizeNumber(kdEl.value);
+          const t = sanitizeNumber(taxRateEl.value);
+          const deRatio = sanitizeNumber(debtEquityRatioEl.value);
+
+          const result = calcWACC(ke, kd, t, deRatio);
+          
+          if (result !== null && Number.isFinite(result)) {
+              calculatedWACCEl.textContent = `${result.toFixed(2)} %`;
+              calculatedWACCEl.classList.remove('text-red-600');
+              calculatedWACCEl.classList.add('text-purple-600');
+          } else {
+              calculatedWACCEl.textContent = 'คำนวณไม่ได้';
+              calculatedWACCEl.classList.remove('text-purple-600');
+              calculatedWACCEl.classList.add('text-red-600');
+          }
+      };
+
+      const waccInputsArray = [keEl, kdEl, taxRateEl, debtEquityRatioEl];
+      waccInputsArray.forEach(el => el.addEventListener('input', updateWACCDisplay));
+      
+      applyWACCCalcBtn.addEventListener('click', () => {
+          const result = calcWACC(
+              sanitizeNumber(keEl.value),
+              sanitizeNumber(kdEl.value),
+              sanitizeNumber(taxRateEl.value),
+              sanitizeNumber(debtEquityRatioEl.value)
+          );
+          
+          if (result !== null && Number.isFinite(result)) {
+              // Update form and display
+              discountRateEl.value = result.toFixed(2);
+              discountRateDisplayEl.value = result.toFixed(2);
+              
+              // Save last used values to global state
+              waccInputs = {
+                  ke: sanitizeNumber(keEl.value),
+                  kd: sanitizeNumber(kdEl.value),
+                  taxRate: sanitizeNumber(taxRateEl.value),
+                  debtEquityRatio: sanitizeNumber(debtEquityRatioEl.value),
+              };
+              
+              waccModal.classList.add('hidden');
+              toast(`กำหนด WACC เป็น ${result.toFixed(2)} %`);
+          } else {
+              showModal('ข้อผิดพลาด', 'กรุณาตรวจสอบค่าที่ใช้ในการคำนวณ WACC');
+          }
+      });
+
+
+      // ปุ่มฟอร์ม
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const data = collectDataFromForm();
+        analyzeProject(data);
+      });
+      
+      // Event listener for AI Summary Button
+      aiSummaryBtn.addEventListener('click', () => {
+          if (latestProjectData) {
+              generateExecutiveSummary(latestProjectData);
+          } else {
+              showModal('ไม่พบข้อมูล', 'กรุณาคำนวณโครงการก่อนใช้ฟีเจอร์ AI');
+          }
+      });
+      
+      // NEW: Event listener for AI Critical Questions Button
+      aiCriticalQuestionsBtn.addEventListener('click', () => {
+          if (latestProjectData) {
+              generateCriticalQuestions(latestProjectData);
+          } else {
+              showModal('ไม่พบข้อมูล', 'กรุณาคำนวณโครงการก่อนใช้ฟีเจอร์ AI');
+          }
+      });
+      
+      // CSV: อ่าน/ลากวาง (Unchanged Logic - Note: CSV import only loads Net CF)
+      function parseCSV(text) {
+        const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+        if (lines.length < 2) throw new Error('ไฟล์ไม่มีข้อมูล');
+        const row = lines[1].split(',').map(s => s.trim());
+        if (row.length < 6) throw new Error('คอลัมน์ไม่ครบอย่างน้อย 6');
+        const [pname, loc, aff, init, wacc, ...flows] = row;
+        const years = flows.length;
+        
+        const netFlows = flows.map(x => sanitizeNumber(x));
+
+        // When importing CSV (Net CF only), we assume Inflows = Net CF and Outflows = 0 for simplicity in the form.
+        // This is not ideal but necessary for minimal CSV format.
+        return {
+          projectName: pname,
+          location: loc,
+          affiliation: aff,
+          initialInvestment: sanitizeNumber(init),
+          discountRate: sanitizeNumber(wacc) / 100,
+          years,
+          cashFlows: netFlows, 
+          inflows: netFlows.map(cf => Math.max(0, cf)), // Simplistic mapping for form display
+          outflows: netFlows.map(cf => Math.max(0, -cf)), // Simplistic mapping for form display
+        };
+      }
+
+      function fillFormFromData(d) {
+        investmentYearsSelect.value = String(d.years);
+        // Pass saved inflows/outflows for detailed input table generation
+        generateCashFlowInputs(d.years, d.inflows || d.cashFlows, d.outflows || d.cashFlows.map(x => 0));
+        
+        document.getElementById('projectName').value = d.projectName;
+        document.getElementById('location').value = d.location;
+        document.getElementById('affiliation').value = d.affiliation;
+        document.getElementById('initialInvestment').value = d.initialInvestment;
+        
+        // Handle WACC input differently
+        const waccPct = (d.discountRate * 100).toString();
+        discountRateEl.value = waccPct;
+        discountRateDisplayEl.value = waccPct;
+        
+        // Fill scenario inputs if available in saved data
+        document.getElementById('bestCaseCF').value = (d.bestCaseCF * 100) || 10;
+        document.getElementById('worstCaseCF').value = (d.worstCaseCF * 100) || -10;
+        document.getElementById('bestCaseWACC').value = (d.bestCaseWACC * 100) || -1;
+        document.getElementById('worstCaseWACC').value = (d.worstCaseWACC * 100) || 1;
+
+        // Populate Inflow/Outflow fields if they exist in the saved data 'd'
+        if (d.inflows && d.outflows) {
+            d.inflows.forEach((v, i) => {
+                const el = document.getElementById(`inflow_${i + 1}`);
+                if (el) el.value = v;
+            });
+            d.outflows.forEach((v, i) => {
+                const el = document.getElementById(`outflow_${i + 1}`);
+                if (el) el.value = v;
+            });
+        } 
+        
+        // Ensure Net CF display is updated after filling inputs
+        window.updateNetCF(d.years);
+      }
+
+      function handleFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            const data = parseCSV(event.target.result);
+            fileError.textContent = '';
+            // CSV does not contain scenario data, use defaults
+            data.bestCaseCF = 0.10;
+            data.worstCaseCF = -0.10;
+            data.bestCaseWACC = -0.01;
+            data.worstCaseWACC = 0.01;
+            
+            fillFormFromData(data);
+            analyzeProject(data);
+          } catch (err) {
+            console.error(err);
+            fileError.textContent = 'รูปแบบไฟล์ไม่ถูกต้อง: ' + (err.message || 'ไม่สามารถอ่านไฟล์');
+          }
+        };
+        reader.readAsText(file, 'UTF-8');
+      }
+
+      fileInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
+
+      ['dragenter','dragover','dragleave','drop'].forEach(evt => {
+        dropArea.addEventListener(evt, (e) => { e.preventDefault(); e.stopPropagation(); });
+      });
+      ['dragenter','dragover'].forEach(evt => {
+        dropArea.addEventListener(evt, () => dropArea.classList.add('bg-green-100'));
+      });
+      ['dragleave','drop'].forEach(evt => {
+        dropArea.addEventListener(evt, () => dropArea.classList.remove('bg-green-100'));
+      });
+      dropArea.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        if (dt && dt.files && dt.files[0]) handleFile(dt.files[0]);
+      });
+
+      // บันทึก/ดึงข้อมูลจาก Firestore (Unchanged Logic)
+      saveBtn.addEventListener('click', async () => {
+        if (!isFirebaseEnabled || !isAuthReady) {
+            toast('Cloud Save/Load ไม่พร้อมใช้งาน (โปรดตรวจสอบ Console)');
+            return;
+        }
+
+        saveLoader.classList.remove('hidden');
+        saveText.classList.add('hidden');
+        saveIcon.classList.add('hidden');
+
+        const data = collectDataFromForm();
+        const docRef = doc(db, `/artifacts/${appId}/users/${userId}/projects/${projectDocId}`);
+        try {
+          await setDoc(docRef, data);
+          toast('บันทึกข้อมูลโครงการแล้ว');
+        } catch (e) {
+          console.error("Error writing document: ", e);
+          toast('เกิดข้อผิดพลาดในการบันทึกข้อมูล');
+        } finally {
+          saveLoader.classList.add('hidden');
+          saveText.classList.remove('hidden');
+          saveIcon.classList.remove('hidden');
+        }
+      });
+
+      loadBtn.addEventListener('click', async () => {
+        if (!isFirebaseEnabled || !isAuthReady) {
+            toast('Cloud Save/Load ไม่พร้อมใช้งาน (โปรดตรวจสอบ Console)');
+            return;
+        }
+
+        loadLoader.classList.remove('hidden');
+        loadText.classList.add('hidden');
+        loadIcon.classList.add('hidden');
+
+        const docRef = doc(db, `/artifacts/${appId}/users/${userId}/projects/${projectDocId}`);
+        try {
+          const docSnap = await getDoc(docRef);
+          if (docSnap.exists()) {
+            const d = docSnap.data();
+            fillFormFromData(d);
+            analyzeProject(d);
+            toast('ดึงข้อมูลโครงการแล้ว');
+          } else {
+            toast('ไม่พบบันทึกโครงการ');
+          }
+        } catch (e) {
+          console.error("Error getting document:", e);
+          toast('เกิดข้อผิดพลาดในการดึงข้อมูล');
+        } finally {
+          loadLoader.classList.add('hidden');
+          loadText.classList.remove('hidden');
+          loadIcon.classList.remove('hidden');
+        }
+      });
+
+      resetBtn.addEventListener('click', () => {
+        form.reset();
+        discountRateEl.value = 9;
+        discountRateDisplayEl.value = 9;
+        generateCashFlowInputs(parseInt(investmentYearsSelect.value, 10));
+        dashboard.classList.add('hidden');
+        criticalQuestionsResult.classList.add('hidden'); // Reset questions view
+      });
+
+      // สร้างกราฟ (Unchanged Logic)
+      let cashFlowChartInstance = null;
+      function createChart(flows, initial) {
+        const ctx = document.getElementById('cashFlowChart').getContext('2d');
+        if (cashFlowChartInstance) cashFlowChartInstance.destroy();
+
+        const labels = flows.map((_, i) => `ปีที่ ${i + 1}`);
+        const cumulative = [];
+        let running = -initial;
+        for (let i = 0; i < flows.length; i++) {
+          running += flows[i];
+          cumulative.push(running);
+        }
+
+        cashFlowChartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              {
+                type: 'bar',
+                label: 'กระแสเงินสดสุทธิ',
+                data: flows,
+                backgroundColor: 'rgba(59,130,246,0.35)',
+                borderColor: 'rgb(59,130,246)',
+                borderWidth: 1,
+              },
+              {
+                type: 'line',
+                label: 'กระแสเงินสดสะสม',
+                data: cumulative,
+                borderColor: 'rgb(22,163,74)',
+                backgroundColor: 'rgba(22,163,74,0.15)',
+                fill: true,
+                tension: 0.18,
+                pointRadius: 2.5,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => `${ctx.dataset.label}: ${fmtTHB(ctx.raw)}`,
+                },
+              },
+              legend: { labels: { boxWidth: 12 } },
+            },
+            scales: {
+              y: {
+                title: { display: true, text: 'จำนวนเงิน (บาท)' },
+                grid: { drawBorder: false },
+                ticks: { callback: (v) => fmtNum(v) },
+              },
+              x: { title: { display: true, text: 'ปี' } },
+            },
+          },
+        });
+      }
+      
+      // ฟังก์ชันสำหรับส่งออก PDF (Unchanged Logic)
+      exportPdfBtn.addEventListener('click', async () => {
+          if (dashboard.classList.contains('hidden')) {
+              showModal('ไม่พบข้อมูล', 'กรุณาคำนวณโครงการก่อนส่งออกเป็น PDF');
+              return;
+          }
+          pdfLoader.classList.remove('hidden');
+          pdfText.classList.add('hidden');
+          pdfIcon.classList.add('hidden');
+          
+          try {
+              const dashboardEl = document.getElementById('dashboard');
+              const canvas = await html2canvas(dashboardEl, {
+                  useCORS: true,
+                  scale: 2, // เพิ่มความละเอียด
+              });
+
+              const imgData = canvas.toDataURL('image/jpeg');
+              const pdf = new jsPDF('p', 'mm', 'a4');
+              const imgProps = pdf.getImageProperties(imgData);
+              const pdfWidth = pdf.internal.pageSize.getWidth();
+              const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+
+              pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+              pdf.save('รายงานการวิเคราะห์โครงการ.pdf');
+              toast('ส่งออก PDF เรียบร้อย');
+          } catch (e) {
+              console.error("Error generating PDF:", e);
+              showModal('เกิดข้อผิดพลาด', 'ไม่สามารถสร้างไฟล์ PDF ได้');
+          } finally {
+              pdfLoader.classList.add('hidden');
+              pdfText.classList.remove('hidden');
+              pdfIcon.classList.remove('hidden');
+          }
+      });
+
+      // ฟังก์ชันสำหรับส่งออก Excel (Updated to include MIRR and DCF Data + Cash Flow Breakdown)
+      exportExcelBtn.addEventListener('click', () => {
+        if (dashboard.classList.contains('hidden')) {
+            showModal('ไม่พบข้อมูล', 'กรุณาคำนวณโครงการก่อนส่งออกเป็น Excel');
+            return;
+        }
+
+        excelLoader.classList.remove('hidden');
+        excelText.classList.add('hidden');
+        excelIcon.classList.add('hidden');
+
+        try {
+            const data = latestProjectData;
+            const years = data.years;
+            const yearHeaders = Array.from({ length: years }, (_, i) => `ปีที่ ${i + 1}`);
+
+            const cashFlowBreakdown = [
+                [],
+                ['ตารางรายละเอียดกระแสเงินสด'],
+                ['รายการ', ...yearHeaders],
+                ['รายรับ (Inflow)', ...data.inflows],
+                ['รายจ่าย (Outflow)', ...data.outflows],
+                ['กระแสเงินสดสุทธิ (Net CF)', ...data.cashFlows],
+            ];
+            
+            const scenarioData = [
+                [],
+                ['ตารางวิเคราะห์สถานการณ์'],
+                ['ตัวชี้วัด', 'กรณีเลวร้ายสุด (Worst)', 'กรณีพื้นฐาน (Base)', 'กรณีดีที่สุด (Best)'],
+                ['NPV (บาท)', data.worstCaseNPV, data.npv, data.bestCaseNPV],
+                ['IRR (%)', data.worstCaseIRR === null ? 'N/A' : fmtPctRaw(data.worstCaseIRR), data.irr === null ? 'N/A' : fmtPctRaw(data.irr), data.bestCaseIRR === null ? 'N/A' : fmtPctRaw(data.bestCaseIRR)],
+                ['MIRR (%)', data.worstCaseMIRR === null ? 'N/A' : fmtPctRaw(data.worstCaseMIRR), data.mirr === null ? 'N/A' : fmtPctRaw(data.mirr), data.bestCaseMIRR === null ? 'N/A' : fmtPctRaw(data.bestCaseMIRR)],
+            ];
+            
+            const dcfHeaders = ['ปี', 'กระแสเงินสดสุทธิ (CF)', 'ตัวประกอบคิดลด (DF)', 'มูลค่าปัจจุบัน (PV)', 'NPV สะสม'];
+            const dcfRows = data.dcfData.map(r => [
+                r.year === 0 ? '0 (ลงทุน)' : r.year,
+                r.cashFlow,
+                r.discountFactor,
+                r.presentValue,
+                r.cumulativeNPV
+            ]);
+            
+            const worksheetData = [
+                ['ระบบวิเคราะห์โครงการลงทุน'],
+                [],
+                ['ข้อมูลโครงการ'],
+                ['ชื่อโครงการ', data.projectName],
+                ['ฝ่าย/สำนักงาน', data.location],
+                ['ส่วน/ปณ.', data.affiliation],
+                ['เงินลงทุนเริ่มต้น', data.initialInvestment],
+                ['อัตราต้นทุนเงินทุน (WACC) (%)', data.discountRate * 100],
+                ['ระยะเวลาลงทุน (ปี)', data.years],
+                ...cashFlowBreakdown, // Include detailed breakdown
+                [],
+                ['ตัวชี้วัดทางการเงิน (Base Case)'],
+                ['มูลค่าปัจจุบันสุทธิ (NPV)', data.npv],
+                ['อัตราผลตอบแทนภายใน (IRR) (%)', data.irr === null ? 'N/A' : fmtPctRaw(data.irr)],
+                ['อัตราผลตอบแทนภายในแบบปรับปรุง (MIRR) (%)', data.mirr === null ? 'N/A' : fmtPctRaw(data.mirr)],
+                ['ระยะเวลาคืนทุน (Payback) (ปี)', data.payback === null ? 'N/A' : data.payback.toFixed(2)],
+                ['ผลตอบแทนรวม (ROI) (%)', data.roi === null ? 'N/A' : fmtPctRaw(data.roi)],
+                ...scenarioData,
+                [],
+                ['ตารางกระแสเงินสดคิดลด (DCF)'],
+                dcfHeaders,
+                ...dcfRows,
+            ];
+
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(worksheetData);
+            XLSX.utils.book_append_sheet(wb, ws, "รายงานโครงการ");
+            XLSX.writeFile(wb, `${data.projectName}_รายงาน.xlsx`);
+            toast('ส่งออก Excel เรียบร้อย');
+        } catch (e) {
+            console.error("Error generating Excel:", e);
+            showModal('เกิดข้อผิดพลาด', 'ไม่สามารถสร้างไฟล์ Excel ได้');
+        } finally {
+            excelLoader.classList.add('hidden');
+            excelText.classList.remove('hidden');
+            excelIcon.classList.remove('hidden');
+        }
+      });
+
+      // ไฟล์ตัวอย่าง CSV (Unchanged Logic)
+      sampleBtn.addEventListener('click', () => {
+        const headers = ['ชื่อโครงการ','สำนักงาน','สังกัด','เงินลงทุนเริ่มต้น','อัตราคิดลด(%)','กระแสเงินสดปี1','กระแสเงินสดปี2','กระแสเงินสดปี3','กระแสเงินสดปี4','กระแสเงินสดปี5'];
+        const sample = ['ศูนย์คัดแยกใหม่','ฝ่ายปฏิบัติการ','ปณ.หลัก','15000000','9','3000000','3500000','4000000','4500000','5000000'];
+        const csv = [headers.join(','), sample.join(',')].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'ตัวอย่าง_ข้อมูลโครงการ.csv';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+
+      // Utilities (Unchanged Logic)
+      function toast(msg) {
+        const existingToast = document.querySelector('.toast-msg');
+        if (existingToast) existingToast.remove();
+        const el = document.createElement('div');
+        el.textContent = msg;
+        el.className = 'toast-msg fixed bottom-4 right-4 bg-slate-900 text-white px-4 py-2 rounded-xl shadow-lg opacity-0 transition-opacity';
+        document.body.appendChild(el);
+        requestAnimationFrame(() => { el.style.opacity = '1'; });
+        setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 1500);
+      }
+
+      function showModal(title, message) {
+        const modal = document.createElement('div');
+        modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-gray-900 bg-opacity-50 backdrop-blur-sm p-4';
+        modal.innerHTML = `
+          <div class="bg-white rounded-xl shadow-lg p-6 md:p-8 max-w-lg w-full text-center space-y-4">
+            <h3 class="text-xl font-bold text-gray-800">${title}</h3>
+            <p class="text-gray-600 whitespace-pre-wrap">${message}</p>
+            <button class="px-6 py-2 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700" onclick="this.closest('.fixed').remove()">ตกลง</button>
+          </div>
+        `;
+        document.body.appendChild(modal);
+      }
+
+      function escapeHtml(str) {
+        return str.replace(/[&<>"']/g, (m) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#039;'}[m]));
+      }
+    });
+  </script>
+</body>
+</html>
